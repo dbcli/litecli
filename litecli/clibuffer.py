@@ -6,6 +6,8 @@ from prompt_toolkit.enums import DEFAULT_BUFFER
 from prompt_toolkit.filters import Condition, Filter
 from prompt_toolkit.application import get_app
 
+from .packages.special.utils import QUERY_PLAN_COMMAND
+
 
 def cli_is_multiline(cli: Any) -> Filter:
     @Condition
@@ -34,6 +36,7 @@ def _multiline_exception(text: str) -> bool:
 
     return (
         text.startswith("\\")  # Special Command
+        or QUERY_PLAN_COMMAND.match(text) is not None
         or text.endswith(";")  # Ended with a semi-colon
         or text.endswith("\\g")  # Ended with \g
         or text.endswith("\\G")  # Ended with \G

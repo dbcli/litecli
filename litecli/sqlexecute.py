@@ -7,6 +7,7 @@ from typing import Any, Generator, Iterable, cast
 from urllib.parse import urlparse
 
 import sqlparse
+from sqlparse import lexer, tokens
 
 try:
     import sqlean as _sqlite3
@@ -16,7 +17,8 @@ except ImportError:
     import sqlite3 as _sqlite3
 
 from litecli.packages import special
-from litecli.packages.special.utils import check_if_sqlitedotcommand
+from litecli.packages.special.main import EXECUTOR_QUERY, special_command
+from litecli.packages.special.utils import QUERY_PLAN_COMMAND, check_if_sqlitedotcommand
 
 sqlite3 = cast(Any, _sqlite3)
 OperationalError = sqlite3.OperationalError
@@ -27,6 +29,33 @@ _logger = logging.getLogger(__name__)
 # FIELD_TYPES.update({
 #     FIELD_TYPE.NULL: type(None)
 # })
+
+
+def _first_sql_token(sql: str) -> tuple[int, str]:
+    offset = 0
+    for kind, value in lexer.tokenize(sql):
+        if kind not in tokens.Whitespace and kind not in tokens.Comment and value != "\ufeff":
+            return offset, value
+        offset += len(value)
+    return offset, ""
+
+
+def _split_statements(statement: str) -> Iterable[str]:
+    # A saved favorite can contain several SQL statements.
+    if statement.startswith("\\fs"):
+        yield statement
+        return
+    for sql in sqlparse.split(statement):
+        # The .eqp shell command ends at the newline, without a semicolon.
+        while QUERY_PLAN_COMMAND.search(sql):
+            start, first = _first_sql_token(sql)
+            if first != "." or not QUERY_PLAN_COMMAND.match(sql, start):
+                break
+            mode, _, sql = sql[start + 4 :].partition("\n")
+            yield ".eqp " + mode.strip()
+            sql = sql.lstrip()
+        if sql:
+            yield sql
 
 
 class SQLExecute(object):
@@ -61,6 +90,7 @@ class SQLExecute(object):
 
     def __init__(self, database: str | None):
         self.dbname: str | None = database
+        self.show_query_plan = False
         self._server_type: tuple[str, str] | None = None
         # Connection can be sqlite3.Connection or sqlean.sqlite3 connection.
         self.conn: Any | None = None
@@ -108,15 +138,7 @@ class SQLExecute(object):
         if not statement:  # Empty string
             yield (None, None, None, None)
 
-        # Split the sql into separate queries and run each one.
-        # Unless it's saving a favorite query, in which case we
-        # want to save them all together.
-        if statement.startswith("\\fs"):
-            components = [statement]
-        else:
-            components = sqlparse.split(statement)
-
-        for sql in components:
+        for sql in _split_statements(statement):
             # Remove spaces, eol and semi-colons.
             sql = sql.rstrip(";")
 
@@ -127,6 +149,7 @@ class SQLExecute(object):
 
             if not self.conn and not (
                 sql.startswith(".open")
+                or QUERY_PLAN_COMMAND.match(sql)
                 or sql.lower().startswith("use")
                 or sql.startswith("\\u")
                 or sql.startswith("\\?")
@@ -143,7 +166,7 @@ class SQLExecute(object):
             cur = self.conn.cursor() if self.conn else None
             try:  # Special command
                 _logger.debug("Trying a dbspecial command. sql: %r", sql)
-                for result in special.execute(cur, sql):
+                for result in special.execute(cur, sql, self):
                     yield result
             except special.CommandNotFound:  # Regular SQL
                 if check_if_sqlitedotcommand(sql):
@@ -151,8 +174,48 @@ class SQLExecute(object):
                 else:
                     _logger.debug("Regular sql statement. sql: %r", sql)
                     assert cur is not None
+                    if self.show_query_plan:
+                        plan = self.get_query_plan(cur, sql)
+                        if plan:
+                            yield (plan, None, None, None)
                     cur.execute(sql)
                     yield self.get_result(cur)
+
+    @special_command(".eqp", ".eqp on|off", "Show the query plan before each statement's results.", arg_type=EXECUTOR_QUERY)
+    def set_query_plan(self, arg: str) -> list[tuple]:
+        mode = arg.lower()
+        if mode not in ("on", "off"):
+            return [("Usage: .eqp on|off", None, None, None)]
+        self.show_query_plan = mode == "on"
+        return []
+
+    def get_query_plan(self, cursor: Any, sql: str) -> str | None:
+        _, first = _first_sql_token(sql)
+        # An explicit EXPLAIN is already a result. Some PRAGMAs take effect
+        # when prepared, even if they are prefixed with EXPLAIN QUERY PLAN.
+        if first.upper() in ("", "EXPLAIN", "PRAGMA"):
+            return None
+
+        cursor.execute("EXPLAIN QUERY PLAN " + sql)
+        if cursor.description[1][0] != "parent":
+            # SQLite before 3.24 supplies descriptions without parent IDs.
+            details = [row[3] for row in cursor]
+            return "\n".join(["QUERY PLAN", *details]) if details else None
+
+        children: dict[int, list[tuple[int, str]]] = {}
+        for node, parent, _, detail in cursor:
+            children.setdefault(parent, []).append((node, detail))
+        if not children:
+            return None
+
+        def branches(parent: int, prefix: str) -> Iterable[str]:
+            siblings = children.get(parent, [])
+            for index, (node, detail) in enumerate(siblings, 1):
+                last = index == len(siblings)
+                yield prefix + ("`--" if last else "|--") + detail
+                yield from branches(node, prefix + ("   " if last else "|  "))
+
+        return "\n".join(("QUERY PLAN", *branches(0, "")))
 
     def get_result(self, cursor: Any) -> tuple[str | None, list | None, list | None, str]:
         """Get the current result's data from the cursor."""
