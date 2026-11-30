@@ -14,6 +14,7 @@ from prompt_toolkit import PromptSession
 
 from litecli.main import LiteCli, cli
 from litecli.packages.special.main import COMMANDS as SPECIAL_COMMANDS
+from litecli.sqlexecute import SQLExecute
 
 from .utils import create_db, db_connection, dbtest, run
 
@@ -88,6 +89,58 @@ def test_batch_mode(executor):
 
     assert result.exit_code == 0
     assert "count(*)\n3\na\nabc\n" in "".join(result.output)
+
+
+def test_automatic_query_plan():
+    sql = """
+        CREATE TABLE items(value);
+        INSERT INTO items VALUES (1), (2);
+        .eqp on
+        SELECT outer_item.value,
+               (SELECT max(value) FROM items AS inner_item WHERE inner_item.value = outer_item.value) AS largest
+        FROM items AS outer_item ORDER BY value;
+        .eqp off
+        SELECT count(*) AS total FROM items;
+    """
+    result = CliRunner().invoke(cli, ["--liteclirc", default_config_file, ":memory:", "-e", sql])
+    assert result.exit_code == 0, result.output
+    assert result.output == (
+        "QUERY PLAN\n"
+        "|--SCAN outer_item\n"
+        "|--CORRELATED SCALAR SUBQUERY 1\n"
+        "|  `--SEARCH inner_item\n"
+        "`--USE TEMP B-TREE FOR ORDER BY\n"
+        "value\tlargest\n1\t1\n2\t2\n"
+        "total\n2\n"
+    )
+
+
+def test_automatic_query_plan_preserves_statement_results(executor):
+    LiteCli(sqlexecute=executor, liteclirc=default_config_file)
+    # Register another client in the same process before changing the first.
+    LiteCli(sqlexecute=SQLExecute(None), liteclirc=default_config_file)
+    list(executor.run("CREATE TABLE items(value)"))
+    list(executor.run("INSERT INTO items VALUES (1)"))
+    assert list(executor.run("SELECT value FROM items"))[0][0] is None
+    list(executor.run(".eqp on"))
+    insertion = iter(executor.run("INSERT INTO items SELECT value FROM items"))
+    assert next(insertion) == ("QUERY PLAN\n`--SCAN items", None, None, None)
+    assert executor.conn.execute("SELECT count(*) FROM items").fetchone() == (1,)
+    assert list(insertion) == [(None, None, None, "Query OK, 1 row affected")]
+    assert list(executor.run("SELECT count(*) FROM items"))[-1][1] == [(2,)]
+    assert list(executor.run("/* manual */ EXPLAIN QUERY PLAN SELECT value FROM items"))[0][0] is None
+    assert list(executor.run("PRAGMA user_version = 7"))[0][0] is None
+    assert list(executor.run("PRAGMA user_version"))[0][1] == [(7,)]
+    assert list(executor.run(".eqp unknown"))[0][0] == "Usage: .eqp on|off"
+    assert list(executor.run("-- comment\nSELECT value FROM items"))[0][0] == "QUERY PLAN\n`--SCAN items"
+
+
+def test_query_plan_command_boundaries():
+    sql = "-- turn plans on\n.EQP\ton\nSELECT 'first\n.eqp off' AS text;\n.eqp off\n.eqp on\n.eqp off\nSELECT 2 AS final;"
+    result = CliRunner().invoke(cli, ["--liteclirc", default_config_file, ":memory:", "-e", sql])
+    assert result.exit_code == 0, result.output
+    assert result.output.count("QUERY PLAN") == 1
+    assert result.output.endswith("text\nfirst\\n.eqp off\nfinal\n2\n")
 
 
 @dbtest

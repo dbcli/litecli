@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- Use `.eqp on` and `.eqp off` to show or hide SQLite query plans before query results.
+
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
