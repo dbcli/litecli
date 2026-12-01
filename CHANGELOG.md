@@ -3,6 +3,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Treat an empty `--execute` argument as a no-op instead of reading SQL from stdin.
 
 ### Internal
 

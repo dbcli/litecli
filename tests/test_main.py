@@ -49,6 +49,14 @@ def test_execute_arg(executor):
 
 
 @dbtest
+def test_empty_execute_arg_does_not_read_stdin(executor):
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["--execute", ""], input="SELECT 42 AS from_stdin;")
+
+    assert result.exit_code == 0, result.output
+    assert "from_stdin" not in result.output
+
+
+@dbtest
 def test_execute_arg_with_table(executor):
     run(executor, "create table test (a text)")
     run(executor, 'insert into test values("abc")')
