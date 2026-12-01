@@ -969,7 +969,7 @@ def cli(
     litecli.logger.debug("Launch Params: \n\tdatabase: %r", database)
 
     #  --execute argument
-    if execute:
+    if execute is not None:
         try:
             if csv:
                 litecli.formatter.format_name = "csv"
