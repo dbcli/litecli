@@ -2,6 +2,7 @@
 
 ### Bug Fixes
 
+- Restore Git checkout on Windows by removing an accidentally committed test database.
 - Expand `~` in configured log file paths before opening the log.
 
 ### Internal
