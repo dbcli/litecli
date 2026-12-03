@@ -2,6 +2,7 @@
 
 ### Bug Fixes
 
+- Exclude Click 8.2.x and 8.3.0, which drop pager arguments on POSIX systems.
 - Expand `~` in configured log file paths before opening the log.
 
 ### Internal
