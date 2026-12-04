@@ -3,6 +3,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Roll back a failed `.import` instead of leaving its transaction open.
 
 ### Internal
 

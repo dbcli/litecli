@@ -265,6 +265,26 @@ def test_import_command(executor):
     assert expected in "".join(result.output)
 
 
+@dbtest
+def test_import_command_rolls_back_on_error(executor, tmp_path):
+    data_file = tmp_path / "duplicates.csv"
+    data_file.write_text("1,a\n1,b\n")
+    run(executor, "create table tbl1(id integer primary key, name text)")
+
+    with pytest.raises(Exception, match="UNIQUE constraint failed"):
+        run(executor, f".import {data_file} tbl1")
+
+    # The failed import must not leave its transaction open or keep the
+    # rows it inserted before the failure.
+    assert not executor.conn.in_transaction
+    assert run(executor, "select count(*) from tbl1")[0]["rows"] == [(0,)]
+
+    # A later import can start its own transaction.
+    data_file.write_text("1,a\n2,b\n")
+    run(executor, f".import {data_file} tbl1")
+    assert run(executor, "select * from tbl1")[0]["rows"] == [(1, "a"), (2, "b")]
+
+
 def test_startup_commands(executor):
     m = LiteCli(liteclirc=default_config_file)
     assert m.startup_commands
