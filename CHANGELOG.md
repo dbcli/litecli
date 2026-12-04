@@ -8,6 +8,7 @@
 
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
+- Roll back a failed `.import` instead of leaving its transaction open.
 
 ### Internal
 
