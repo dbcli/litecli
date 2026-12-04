@@ -321,16 +321,20 @@ def import_file(cur: DBCursor, arg: str | None = None, **_: Any) -> list[tuple]:
 
         cur.execute("BEGIN")
         ninserted, nignored = 0, 0
-        for i, row in enumerate(reader):
-            if len(row) != ncols:
-                print(
-                    "%s:%d expected %d columns but found %d - ignored" % (filename, i, ncols, len(row)),
-                    file=sys.stderr,
-                )
-                nignored += 1
-                continue
-            cur.execute(insert_tmpl, row)
-            ninserted += 1
+        try:
+            for i, row in enumerate(reader):
+                if len(row) != ncols:
+                    print(
+                        "%s:%d expected %d columns but found %d - ignored" % (filename, i, ncols, len(row)),
+                        file=sys.stderr,
+                    )
+                    nignored += 1
+                    continue
+                cur.execute(insert_tmpl, row)
+                ninserted += 1
+        except BaseException:
+            cur.execute("ROLLBACK")
+            raise
         cur.execute("COMMIT")
 
     status = "Inserted %d rows into %s" % (ninserted, table)
