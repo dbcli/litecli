@@ -398,7 +398,9 @@ class LiteCli(object):
         def get_message() -> ANSI:
             prompt = self.get_prompt(self.prompt_format)
             if self.prompt_format == self.default_prompt and len(prompt) > self.max_len_prompt:
-                prompt = self.get_prompt("\\d> ")
+                prompt = self.get_prompt("\\f> ")
+                if len(prompt) > self.max_len_prompt:
+                    prompt = "..." + prompt[-(self.max_len_prompt - 3) :]
             prompt = prompt.replace("\\x1b", "\x1b")
             return ANSI(prompt)
 
