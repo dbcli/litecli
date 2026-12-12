@@ -2,6 +2,7 @@
 
 ### Bug Fixes
 
+- Shorten long database paths and filenames in the default prompt (#174).
 - Expand `~` in configured log file paths before opening the log.
 
 ### Internal

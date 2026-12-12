@@ -303,6 +303,27 @@ def test_initialize_logging_expands_user_log_file(monkeypatch, tmp_path):
                 handler.close()
 
 
+def test_default_prompt_shortens_long_database_names():
+    lc = LiteCli()
+    lc.connect(":memory:")
+    with patch.object(lc, "refresh_completions"), patch("litecli.main.PromptSession") as session:
+        session.return_value.prompt.side_effect = EOFError
+        lc.run_cli()
+        message = session.call_args.kwargs["message"]
+
+        lc.sqlexecute.dbname = os.path.join("data", "small.db")
+        assert message().value == lc.sqlexecute.dbname + "> "
+
+        lc.sqlexecute.dbname = os.path.join("d" * 80, "small.db")
+        assert message().value == "small.db> "
+
+        lc.sqlexecute.dbname = "x" * 80 + ".db"
+        assert message().value == "..." + "x" * (lc.max_len_prompt - 8) + ".db> "
+
+        lc.prompt_format = r"custom \d> "
+        assert message().value == "custom " + lc.sqlexecute.dbname + "> "
+
+
 @patch("litecli.main.datetime")  # Adjust if your module path is different
 def test_get_prompt(mock_datetime):
     # We'll freeze time at 2025-01-20 13:37:42 for comedic effect.
