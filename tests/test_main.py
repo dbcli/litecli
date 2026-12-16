@@ -265,6 +265,18 @@ def test_import_command(executor):
     assert expected in "".join(result.output)
 
 
+@dbtest
+@pytest.mark.parametrize("line_break", [b"\r\n", b"\r", b"\n"])
+def test_import_preserves_quoted_line_breaks(executor, tmp_path, line_break):
+    data_file = tmp_path / "notes.csv"
+    data_file.write_bytes(b'1,"first' + line_break + b'second"\r\n2,"last"\r\n')
+    run(executor, "CREATE TABLE notes (id INTEGER, body TEXT)")
+    run(executor, f'.import "{data_file}" notes')
+
+    result = run(executor, "SELECT body FROM notes ORDER BY id")
+    assert result[0]["rows"] == [(f"first{line_break.decode()}second",), ("last",)]
+
+
 def test_startup_commands(executor):
     m = LiteCli(liteclirc=default_config_file)
     assert m.startup_commands

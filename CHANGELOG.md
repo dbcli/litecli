@@ -2,6 +2,7 @@
 
 ### Bug Fixes
 
+- Preserve line breaks inside quoted CSV fields during `.import`.
 - Expand `~` in configured log file paths before opening the log.
 
 ### Internal

@@ -314,7 +314,7 @@ def import_file(cur: DBCursor, arg: str | None = None, **_: Any) -> list[tuple]:
     ncols = len(cur.fetchall())
     insert_tmpl = 'INSERT INTO "%s" VALUES (?%s)' % (table, ",?" * (ncols - 1))
 
-    with open(filename, "r") as csvfile:
+    with open(filename, "r", newline="") as csvfile:
         dialect = csv.Sniffer().sniff(csvfile.read(1024))
         csvfile.seek(0)
         reader = csv.reader(csvfile, dialect)
