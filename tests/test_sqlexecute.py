@@ -5,6 +5,8 @@ from typing import Any
 
 import pytest
 
+from litecli.sqlexecute import SQLExecute
+
 from .utils import assert_result_equal, dbtest, is_expanded_output, run, set_expanded_output
 
 
@@ -61,6 +63,27 @@ def test_table_and_columns_query(executor):
     assert set(executor.tables()) == set([("a",), ("b",), ("t",)])
     assert set(executor.table_columns()) == set([("a", "x"), ("a", "y"), ("b", "z"), ("t", "t")])
     assert set(executor.table_columns()) == set([("a", "x"), ("a", "y"), ("b", "z"), ("t", "t")])
+
+
+@dbtest
+@pytest.mark.parametrize("prefix", ["", " sql"])
+def test_schema_filters_use_literal_underscores(prefix):
+    executor = SQLExecute(":memory:")
+    assert executor.conn is not None
+    try:
+        run(executor, "CREATE TABLE sqliteData(id INTEGER PRIMARY KEY AUTOINCREMENT, value TEXT UNIQUE)")
+        run(executor, "CREATE VIEW sqleanView AS SELECT value FROM sqliteData")
+        run(executor, "CREATE INDEX sqliteIndex ON sqliteData(value)")
+        run(executor, "CREATE TABLE sqlean_hidden(id INTEGER)")
+
+        expected = [("sqleanView",), ("sqliteData",)]
+        assert run(executor, ".tables" + prefix)[0]["rows"] == expected
+        assert run(executor, ".views" + prefix)[0]["rows"] == [("sqleanView",)]
+        assert [row[0] for row in run(executor, ".indexes" + prefix)[0]["rows"]] == ["sqliteIndex"]
+        assert list(executor.tables()) == expected
+        assert list(executor.table_columns()) == [("sqleanView", "value"), ("sqliteData", "id"), ("sqliteData", "value")]
+    finally:
+        executor.conn.close()
 
 
 @dbtest
