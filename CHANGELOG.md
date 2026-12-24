@@ -3,6 +3,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Fix a completion crash while typing `(WHERE`, as in `COUNT(*) FILTER (WHERE ...)`.
 
 ### Internal
 
