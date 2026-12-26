@@ -315,9 +315,12 @@ def import_file(cur: DBCursor, arg: str | None = None, **_: Any) -> list[tuple]:
     insert_tmpl = 'INSERT INTO "%s" VALUES (?%s)' % (table, ",?" * (ncols - 1))
 
     with open(filename, "r") as csvfile:
-        dialect = csv.Sniffer().sniff(csvfile.read(1024))
-        csvfile.seek(0)
-        reader = csv.reader(csvfile, dialect)
+        if iocommands.csv_separator is None:
+            dialect = csv.Sniffer().sniff(csvfile.read(1024))
+            csvfile.seek(0)
+            reader = csv.reader(csvfile, dialect)
+        else:
+            reader = csv.reader(csvfile, delimiter=iocommands.csv_separator)
 
         cur.execute("BEGIN")
         ninserted, nignored = 0, 0

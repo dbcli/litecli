@@ -89,6 +89,7 @@ class LiteCli(object):
         self.multi_line = c["main"].as_bool("multi_line")
         self.key_bindings = c["main"]["key_bindings"]
         special.set_favorite_queries(self.config)
+        special.iocommands.csv_separator = None
         self.formatter = TabularOutputFormatter(format_name=c["main"]["table_format"])
         # self.formatter.litecli = self, ty raises unresolved-attribute, hence use dynamic assignment
         setattr(self.formatter, "litecli", self)
@@ -191,6 +192,7 @@ class LiteCli(object):
     def change_table_format(self, arg: str, **_: Any) -> Generator[tuple[None, None, None, str], None, None]:
         try:
             self.formatter.format_name = arg
+            special.iocommands.csv_separator = None
             yield (None, None, None, "Changed table format to {}".format(arg))
         except ValueError:
             msg = "Table format {} not recognized. Allowed formats:".format(arg)
@@ -849,6 +851,9 @@ class LiteCli(object):
             "preprocessors": (preprocessors.align_decimals,),
             "style": self.output_style,
         }
+
+        if self.formatter.format_name.startswith("csv") and special.iocommands.csv_separator is not None:
+            output_kwargs["delimiter"] = special.iocommands.csv_separator
 
         if title:  # Only print the title if it's not None.
             output_iter = itertools.chain(output_iter, [title])

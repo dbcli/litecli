@@ -117,8 +117,9 @@ class SQLExecute(object):
             components = sqlparse.split(statement)
 
         for sql in components:
-            # Remove spaces, eol and semi-colons.
-            sql = sql.rstrip(";")
+            # The semicolon in ".separator ;" is the argument itself.
+            if not (sql.startswith(".separator ") and sql.split() == [".separator", ";"]):
+                sql = sql.rstrip(";")
 
             # \G is treated specially since we have to set the expanded output.
             if sql.endswith("\\G"):
