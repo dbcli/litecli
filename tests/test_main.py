@@ -13,6 +13,7 @@ from click.testing import CliRunner
 from prompt_toolkit import PromptSession
 
 from litecli.main import LiteCli, cli
+from litecli.packages.special import iocommands
 from litecli.packages.special.main import COMMANDS as SPECIAL_COMMANDS
 
 from .utils import create_db, db_connection, dbtest, run
@@ -263,6 +264,70 @@ def test_import_command(executor):
 """
     assert result.exit_code == 0
     assert expected in "".join(result.output)
+
+
+@pytest.fixture
+def csv_client(executor, monkeypatch):
+    monkeypatch.setattr(iocommands, "csv_separator", None)
+    client = LiteCli(sqlexecute=executor)
+    run(executor, ".mode csv")
+    return client
+
+
+@dbtest
+@pytest.mark.parametrize(
+    ("argument", "separator"),
+    [(",", ","), ("|", "|"), (";", ";"), ('";"', ";"), (r'"\t"', "\t"), ('" "', " "), ("§", "§")],
+)
+def test_csv_separator(executor, csv_client, tmp_path, argument, separator):
+    run(executor, f".separator {argument}")
+    data = tmp_path / "places.csv"
+    data.write_text(f'"Seattle, WA"{separator}"West{separator}Coast"\n')
+    run(executor, "CREATE TABLE places (city, region)")
+    run(executor, f'.import "{data}" places')
+
+    result = run(executor, "SELECT * FROM places")[0]
+    assert result["rows"] == [("Seattle, WA", f"West{separator}Coast")]
+    assert list(csv_client.format_output(None, result["rows"], result["headers"])) == [
+        f'"city"{separator}"region"',
+        f'"Seattle, WA"{separator}"West{separator}Coast"',
+    ]
+
+
+@dbtest
+def test_separator_overrides_sniffer_until_mode_changes(executor, csv_client, tmp_path):
+    run(executor, ".separator |")
+    data = tmp_path / "places.csv"
+    data.write_text("Seattle, WA|West\nBoston, MA|East\n")
+    run(executor, "CREATE TABLE places (city, region)")
+    run(executor, f'.import "{data}" places')
+    assert run(executor, "SELECT * FROM places")[0]["rows"] == [("Seattle, WA", "West"), ("Boston, MA", "East")]
+
+    run(executor, ".mode csv")
+    data.write_text("London;UK\nParis;France\n")
+    run(executor, f'.import "{data}" places')
+    assert run(executor, "SELECT * FROM places WHERE city = 'London'")[0]["rows"] == [("London", "UK")]
+    assert list(csv_client.format_output(None, [("London", "UK")], ["city", "region"])) == ['"city","region"', '"London","UK"']
+
+
+@dbtest
+@pytest.mark.parametrize("argument", ["", "||", "a b", '""'])
+def test_invalid_separator_keeps_previous_value(executor, csv_client, argument):
+    run(executor, ".separator |")
+    with pytest.raises(ValueError, match=r"Usage: \.separator"):
+        run(executor, f".separator {argument}")
+    assert list(csv_client.format_output(None, [(1, 2)], ["x", "y"])) == ['"x"|"y"', '"1"|"2"']
+
+
+@dbtest
+def test_invalid_separator_stops_batch_before_import(executor, tmp_path):
+    data = tmp_path / "places.csv"
+    data.write_text("Seattle,WA\n")
+    run(executor, "CREATE TABLE places (city, region)")
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", f'.separator ||; .import "{data}" places'])
+    assert result.exit_code == 1
+    assert "Usage: .separator" in result.output
+    assert run(executor, "SELECT * FROM places")[0]["rows"] == []
 
 
 def test_startup_commands(executor):

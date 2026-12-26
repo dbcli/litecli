@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
+
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
