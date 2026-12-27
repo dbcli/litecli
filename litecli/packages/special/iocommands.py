@@ -21,6 +21,7 @@ from .main import NO_QUERY, PARSED_QUERY, special_command
 from .utils import handle_cd_command
 
 use_expanded_output: bool = False
+csv_separator: str | None = None
 PAGER_ENABLED: bool = True
 tee_file: TextIO | None = None
 once_file: TextIO | None = None
@@ -36,6 +37,24 @@ log = logging.getLogger(__name__)
 def set_favorite_queries(config: Any) -> None:
     global favoritequeries
     favoritequeries = FavoriteQueries(config)
+
+
+@special_command(
+    ".separator",
+    ".separator CHAR",
+    r'Set the column separator for .import and CSV output (e.g. | or "\t"). Change .mode to reset.',
+    case_sensitive=True,
+)
+def set_separator(arg: str, **_: Any) -> list[tuple]:
+    global csv_separator
+    if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in ("'", '"'):
+        arg = arg[1:-1]
+    if arg == r"\t":
+        arg = "\t"
+    if len(arg) != 1 or arg in '\r\n\0"':
+        raise ValueError("Usage: .separator CHAR")
+    csv_separator = arg
+    return [(None, None, None, f"Changed separator to {arg!r}")]
 
 
 @export
