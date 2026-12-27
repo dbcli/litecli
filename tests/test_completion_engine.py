@@ -636,3 +636,20 @@ def test_after_as(expression):
 def test_source_is_file(expression):
     suggestions = suggest_type(expression, expression)
     assert suggestions == [{"type": "file_name"}]
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "SELECT COUNT(*) FILTER (WHERE",
+        "SELECT COUNT(*) FILTER(WHERE",
+        "SELECT a, SUM(b) FILTER (WHERE a > 1), COUNT(*) FILTER (WHERE",
+        "(WHERE",
+    ],
+)
+def test_where_being_typed_after_paren_suggests_keywords(expression):
+    assert suggest_type(expression, expression) == [{"type": "keyword"}]
+
+
+def test_where_without_previous_keyword_does_not_crash():
+    assert sorted_dicts(suggest_type("WHERE .", "WHERE .")) == sorted_dicts([{"type": "keyword"}, {"type": "special"}])

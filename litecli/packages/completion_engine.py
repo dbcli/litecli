@@ -149,7 +149,9 @@ def suggest_based_on_last_token(
     full_text: str,
     identifier: Identifier | None,
 ) -> list[dict[str, Any]]:
-    if isinstance(token, str):
+    if token is None:
+        token_v = ""
+    elif isinstance(token, str):
         token_v = token.lower()
     elif isinstance(token, Comparison):
         # If 'token' is a Comparison type such as
@@ -167,7 +169,6 @@ def suggest_based_on_last_token(
         prev_keyword, text_before_cursor = find_prev_keyword(text_before_cursor)
         return suggest_based_on_last_token(prev_keyword, text_before_cursor, full_text, identifier)
     else:
-        assert token is not None
         token_v = token.value.lower()
 
     def is_operand(x: str | None) -> bool:
@@ -197,6 +198,10 @@ def suggest_based_on_last_token(
             # Check for a subquery expression (cases 3 & 4)
             where = p.tokens[-1]
             idx, prev_tok = where.token_prev(len(where.tokens) - 1)
+
+            if prev_tok is None:
+                # "WHERE" itself is being typed, e.g. "SELECT COUNT(*) FILTER (WHERE"
+                return [{"type": "keyword"}]
 
             if isinstance(prev_tok, Comparison):
                 # e.g. "SELECT foo FROM bar WHERE foo = ANY("
