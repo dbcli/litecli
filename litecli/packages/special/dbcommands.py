@@ -268,7 +268,7 @@ def load_extension(cur: DBCursor, arg: str, **_: Any) -> list[tuple]:
 def describe(cur: DBCursor, arg: str | None, **_: Any) -> list[tuple]:
     if arg:
         query = """
-            PRAGMA table_info({})
+            PRAGMA table_xinfo({})
         """.format(arg)
     else:
         return cast(list[tuple[Any, ...]], list_tables(cur))
@@ -278,7 +278,10 @@ def describe(cur: DBCursor, arg: str | None, **_: Any) -> list[tuple]:
     tables = cur.fetchall()
     status = ""
     if cur.description:
-        headers = [x[0] for x in cur.description]
+        # table_xinfo adds a "hidden" column: 1 is a hidden column of a
+        # virtual table, 2 and 3 are generated columns.
+        headers = [x[0] for x in cur.description][:-1]
+        tables = [row[:-1] for row in tables if row[-1] != 1]
     else:
         return [(None, None, None, "")]
 

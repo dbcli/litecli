@@ -101,3 +101,17 @@ def test_special_d_w_arg(executor):
     assert_result_equal(
         results, headers=["cid", "name", "type", "notnull", "dflt_value", "pk"], rows=[(0, "a", "TEXT", 0, None, 0)], status=""
     )
+
+
+@dbtest
+def test_special_d_generated_columns(executor):
+    run(executor, """create table tst_gen(a int, b int as (a * 2) virtual, c int as (a * 3) stored)""")
+    results = run(executor, """\\d tst_gen""")
+
+    assert_result_equal(
+        results,
+        headers=["cid", "name", "type", "notnull", "dflt_value", "pk"],
+        rows=[(0, "a", "INT", 0, None, 0), (1, "b", "INT", 0, None, 0), (2, "c", "INT", 0, None, 0)],
+        status="",
+    )
+    assert [column for table, column in executor.table_columns() if table == "tst_gen"] == ["a", "b", "c"]
