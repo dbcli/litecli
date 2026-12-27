@@ -44,8 +44,8 @@ class SQLExecute(object):
     table_columns_query = """
         SELECT m.name as tableName, p.name as columnName
         FROM sqlite_master m
-        JOIN pragma_table_info((m.name)) p
-        WHERE m.type IN ('table','view') AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE 'sqlean_%'
+        JOIN pragma_table_xinfo((m.name)) p
+        WHERE p.hidden != 1 AND m.type IN ('table','view') AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE 'sqlean_%'
         ORDER BY tableName, columnName
     """
 

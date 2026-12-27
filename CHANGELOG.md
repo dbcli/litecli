@@ -7,6 +7,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Show generated columns in `\d table` and suggest them in completion.
 
 ### Internal
 
