@@ -2,9 +2,12 @@ from __future__ import annotations
 import logging
 from collections import namedtuple
 from enum import Enum
-from typing import Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 from . import export
+
+if TYPE_CHECKING:
+    from litecli.sqlexecute import SQLExecute
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +21,7 @@ except ImportError:
 NO_QUERY = 0
 PARSED_QUERY = 1
 RAW_QUERY = 2
+EXECUTOR_QUERY = 3
 
 SpecialCommand = namedtuple(
     "SpecialCommand",
@@ -123,7 +127,7 @@ def register_special_command(
 
 
 @export
-def execute(cur: Any, sql: str) -> list[tuple[Any, ...]]:
+def execute(cur: Any, sql: str, executor: SQLExecute | None = None) -> list[tuple[Any, ...]]:
     """Execute a special command and return the results. If the special command
     is not supported a KeyError will be raised.
     """
@@ -148,6 +152,10 @@ def execute(cur: Any, sql: str) -> list[tuple[Any, ...]]:
         )
     elif special_cmd.arg_type == RAW_QUERY:
         return cast(list[tuple[Any, ...]], special_cmd.handler(cur=cur, query=sql))
+    elif special_cmd.arg_type == EXECUTOR_QUERY:
+        if executor is None:
+            raise CommandNotFound(f"{command} requires a SQL executor")
+        return cast(list[tuple[Any, ...]], special_cmd.handler(executor, arg))
 
     raise CommandNotFound(f"Command type not found: {command}")
 

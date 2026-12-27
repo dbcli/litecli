@@ -2,6 +2,7 @@
 
 ### Features
 
+- Use `.eqp on` and `.eqp off` to show or hide SQLite query plans before query results.
 - Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
 
 ### Bug Fixes

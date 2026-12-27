@@ -2,7 +2,11 @@ from __future__ import annotations
 
 
 import os
+import re
 import subprocess
+
+
+QUERY_PLAN_COMMAND = re.compile(r"\.eqp(?=[\s;]|$)", re.IGNORECASE)
 
 
 def handle_cd_command(arg: str) -> tuple[bool, str | None]:
