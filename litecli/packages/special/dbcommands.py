@@ -35,14 +35,14 @@ def list_tables(
         args: tuple[str, ...] = ("{0}%".format(arg),)
         query = """
             SELECT name FROM sqlite_master
-            WHERE type IN ('table','view') AND name LIKE ? AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'sqlean_%'
+            WHERE type IN ('table','view') AND name LIKE ? AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE 'sqlean!_%' ESCAPE '!'
             ORDER BY 1
         """
     else:
         args = tuple()
         query = """
             SELECT name FROM sqlite_master
-            WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'sqlean_%'
+            WHERE type IN ('table','view') AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE 'sqlean!_%' ESCAPE '!'
             ORDER BY 1
         """
 
@@ -82,14 +82,14 @@ def list_views(
         args: tuple[str, ...] = ("{0}%".format(arg),)
         query = """
             SELECT name FROM sqlite_master
-            WHERE type = 'view' AND name LIKE ? AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'sqlean_%'
+            WHERE type = 'view' AND name LIKE ? AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE 'sqlean!_%' ESCAPE '!'
             ORDER BY 1
         """
     else:
         args = tuple()
         query = """
             SELECT name FROM sqlite_master
-            WHERE type = 'view' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'sqlean_%'
+            WHERE type = 'view' AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE 'sqlean!_%' ESCAPE '!'
             ORDER BY 1
         """
     log.debug(query)
@@ -175,14 +175,14 @@ def list_indexes(
         args: tuple[str, ...] = ("{0}%".format(arg),)
         query = """
             SELECT name, sql FROM sqlite_master
-            WHERE type = 'index' AND tbl_name LIKE ? AND name NOT LIKE 'sqlite_%'
+            WHERE type = 'index' AND tbl_name LIKE ? AND name NOT LIKE 'sqlite!_%' ESCAPE '!'
             ORDER BY 1
         """
     else:
         args = tuple()
         query = """
             SELECT name, sql FROM sqlite_master
-            WHERE type = 'index' AND name NOT LIKE 'sqlite_%'
+            WHERE type = 'index' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'
             ORDER BY 1
         """
 
@@ -315,9 +315,12 @@ def import_file(cur: DBCursor, arg: str | None = None, **_: Any) -> list[tuple]:
     insert_tmpl = 'INSERT INTO "%s" VALUES (?%s)' % (table, ",?" * (ncols - 1))
 
     with open(filename, "r") as csvfile:
-        dialect = csv.Sniffer().sniff(csvfile.read(1024))
-        csvfile.seek(0)
-        reader = csv.reader(csvfile, dialect)
+        if iocommands.csv_separator is None:
+            dialect = csv.Sniffer().sniff(csvfile.read(1024))
+            csvfile.seek(0)
+            reader = csv.reader(csvfile, dialect)
+        else:
+            reader = csv.reader(csvfile, delimiter=iocommands.csv_separator)
 
         cur.execute("BEGIN")
         ninserted, nignored = 0, 0

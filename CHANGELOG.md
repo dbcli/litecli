@@ -3,13 +3,16 @@
 ### Features
 
 - Use `.eqp on` and `.eqp off` to show or hide SQLite query plans before query results.
+- Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
 
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 
 ### Internal
 
+- Fix type checks for piped input, toolbar tokens, and iterable results.
 - Remove the Codex review GitHub Actions workflow.
 - Drop Python 3.9 from test matrices and tooling targets.
 

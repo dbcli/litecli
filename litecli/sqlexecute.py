@@ -66,7 +66,7 @@ class SQLExecute(object):
     tables_query = """
         SELECT name
         FROM sqlite_master
-        WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'sqlean_%'
+        WHERE type IN ('table','view') AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE 'sqlean!_%' ESCAPE '!'
         ORDER BY 1
     """
 
@@ -74,14 +74,14 @@ class SQLExecute(object):
         SELECT m.name as tableName, p.name as columnName
         FROM sqlite_master m
         JOIN pragma_table_info((m.name)) p
-        WHERE m.type IN ('table','view') AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE 'sqlean_%'
+        WHERE m.type IN ('table','view') AND m.name NOT LIKE 'sqlite!_%' ESCAPE '!' AND m.name NOT LIKE 'sqlean!_%' ESCAPE '!'
         ORDER BY tableName, columnName
     """
 
     indexes_query = """
         SELECT name, sql
         FROM sqlite_master
-        WHERE type = 'index' AND name NOT LIKE 'sqlite_%'
+        WHERE type = 'index' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'
         ORDER BY 1
     """
 
@@ -139,8 +139,9 @@ class SQLExecute(object):
             yield (None, None, None, None)
 
         for sql in _split_statements(statement):
-            # Remove spaces, eol and semi-colons.
-            sql = sql.rstrip(";")
+            # The semicolon in ".separator ;" is the argument itself.
+            if not (sql.startswith(".separator ") and sql.split() == [".separator", ";"]):
+                sql = sql.rstrip(";")
 
             # \G is treated specially since we have to set the expanded output.
             if sql.endswith("\\G"):
