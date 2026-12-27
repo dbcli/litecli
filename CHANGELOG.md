@@ -7,6 +7,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Match exact `\T` and `show` tokens in SQL completion instead of substrings.
 
 ### Internal
 

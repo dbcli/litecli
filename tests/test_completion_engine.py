@@ -636,3 +636,19 @@ def test_after_as(expression):
 def test_source_is_file(expression):
     suggestions = suggest_type(expression, expression)
     assert suggestions == [{"type": "file_name"}]
+
+
+def test_table_format_special_command_exact_match():
+    assert suggest_type("\\T ", "\\T ") == [{"type": "table_format"}]
+    assert suggest_type("\\T+ ", "\\T+ ") == [{"type": "table_format"}]
+    assert sorted_dicts(suggest_type("\\ ", "\\ ")) == sorted_dicts([{"type": "keyword"}, {"type": "special"}])
+    assert sorted_dicts(suggest_type("\\+ ", "\\+ ")) == sorted_dicts([{"type": "keyword"}, {"type": "special"}])
+
+
+@pytest.mark.parametrize("expression", ["SELECT s ", "SELECT o ", "SELECT how ", "SELECT * FROM s "])
+def test_show_substrings_suggest_keyword(expression):
+    assert suggest_type(expression, expression) == [{"type": "keyword"}]
+
+
+def test_show_exact_match():
+    assert suggest_type("SHOW ", "SHOW ") == [{"type": "show"}]

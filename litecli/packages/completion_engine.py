@@ -98,7 +98,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
     if cmd in ("\\u", "\\r"):
         return [{"type": "database"}]
 
-    if cmd in ("\\T"):
+    if cmd == "\\T":
         return [{"type": "table_format"}]
 
     if cmd in ["\\f", "\\fs", "\\fd"]:
@@ -231,7 +231,7 @@ def suggest_based_on_last_token(
     elif token_v == "as":
         # Don't suggest anything for an alias
         return []
-    elif token_v in ("show"):
+    elif token_v == "show":
         return [{"type": "show"}]
     elif token_v in ("to",):
         p = sqlparse.parse(text_before_cursor)[0]
