@@ -599,7 +599,7 @@ def test_drop_schema_qualified_table_suggests_only_tables():
 def test_handle_pre_completion_comma_gracefully(text):
     suggestions = suggest_type(text, text)
 
-    assert iter(suggestions)
+    assert suggestions == []
 
 
 def test_cross_join():

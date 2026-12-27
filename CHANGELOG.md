@@ -10,6 +10,7 @@
 
 ### Internal
 
+- Fix type checks for piped input, toolbar tokens, and iterable results.
 - Remove the Codex review GitHub Actions workflow.
 - Drop Python 3.9 from test matrices and tooling targets.
 

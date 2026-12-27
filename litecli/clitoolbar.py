@@ -1,18 +1,18 @@
 from __future__ import annotations
 
-from typing import Callable, Any
+from typing import Any, Callable
 
-from prompt_toolkit.key_binding.vi_state import InputMode
-from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.application import get_app
+from prompt_toolkit.enums import EditingMode
+from prompt_toolkit.formatted_text import StyleAndTextTuples
+from prompt_toolkit.key_binding.vi_state import InputMode
 
 
-def create_toolbar_tokens_func(cli: Any, show_fish_help: Callable[[], bool]) -> Callable[[], list[tuple[str, str]]]:
+def create_toolbar_tokens_func(cli: Any, show_fish_help: Callable[[], bool]) -> Callable[[], StyleAndTextTuples]:
     """Return a function that generates the toolbar tokens."""
 
-    def get_toolbar_tokens() -> list[tuple[str, str]]:
-        result: list[tuple[str, str]] = []
-        result.append(("class:bottom-toolbar", " "))
+    def get_toolbar_tokens() -> StyleAndTextTuples:
+        result: StyleAndTextTuples = [("class:bottom-toolbar", " ")]
 
         if cli.multi_line:
             result.append(("class:bottom-toolbar", " (Semi-colon [;] will end the line) "))
