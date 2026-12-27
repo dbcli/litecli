@@ -188,6 +188,12 @@ def output(monkeypatch, terminal_size, testdata, explicit_pager, expect_pager):
     assert clickoutput == "\n".join(testdata)
 
 
+def test_empty_output_iterator_prints_status_without_prompt(capsys):
+    cli = LiteCli(liteclirc=default_config_file)
+    cli.output(iter(()), status="Done")
+    assert capsys.readouterr().out == "Done\n"
+
+
 def test_conditional_pager(monkeypatch):
     testdata = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do".split(" ")
     # User didn't set pager, output doesn't fit screen -> pager
