@@ -461,3 +461,30 @@ def test_file_uri(tmp_path, uri, expected_dbname):
     lc.connect(uri)
 
     assert lc.get_prompt(r"\d") == expected_dbname.format(tmp_path=tmp_path)
+
+
+@dbtest
+@pytest.mark.parametrize("use_stdin", [False, True])
+def test_batch_mode_writes_once_and_output_files(executor, tmp_path, use_stdin):
+    once, output = tmp_path / "once.txt", tmp_path / "output.txt"
+    sql = f".output {output};\n.once -o {once};\nselect 1 as a;\nselect 2 as b;\nnotee;\n"
+
+    if use_stdin:
+        result = CliRunner().invoke(cli, args=CLI_ARGS, input=sql)
+    else:
+        result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", sql])
+
+    assert result.exit_code == 0, result.output
+    assert "a\n1\nb\n2\n" in result.output
+    assert once.read_text() == "a\n1\n"
+    assert output.read_text() == "a\n1\nb\n2\n"
+
+
+@dbtest
+@pytest.mark.skipif(os.name == "nt", reason="uses cat")
+def test_batch_mode_pipes_one_result(executor):
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", "\\| cat;\nselect 1 as a;\nselect 2 as b;"])
+
+    assert result.exit_code == 0, result.output
+    # The piped copy of the first result, and only of that one, follows it.
+    assert result.output == "a\n1\na\n1\nb\n2\n"
