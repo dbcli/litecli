@@ -130,3 +130,14 @@ def test_queries_start_with():
 def test_is_destructive():
     sql = "use test;\nshow databases;\ndrop database foo;"
     assert is_destructive(sql) is True
+
+
+def test_is_destructive_cte_delete():
+    assert is_destructive("WITH x AS (SELECT 1) DELETE FROM foo;") is True
+    assert is_destructive("WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM x LIMIT 3) DELETE FROM foo;") is True
+    assert is_destructive("SELECT 1; WITH x AS (SELECT 1) DELETE FROM foo;") is True
+
+
+def test_is_destructive_cte_select():
+    assert is_destructive("WITH x AS (SELECT 1) SELECT * FROM x;") is False
+    assert is_destructive("WITH x AS (SELECT 'delete') SELECT * FROM x;") is False

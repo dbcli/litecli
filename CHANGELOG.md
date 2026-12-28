@@ -7,6 +7,7 @@
 ### Bug Fixes
 
 - Expand `~` in configured log file paths before opening the log.
+- Warn before running a destructive statement prefixed by a CTE, e.g. `WITH ... DELETE`.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 
 ### Internal

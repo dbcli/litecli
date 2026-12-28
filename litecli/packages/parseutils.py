@@ -222,7 +222,27 @@ def queries_start_with(queries: str, prefixes: Iterable[str]) -> bool:
 def is_destructive(queries: str) -> bool:
     """Returns if any of the queries in *queries* is destructive."""
     keywords = ("drop", "shutdown", "delete", "truncate", "alter")
-    return queries_start_with(queries, keywords)
+    if queries_start_with(queries, keywords):
+        return True
+    # A CTE can prefix the destructive statement, e.g.
+    # "WITH x AS (SELECT 1) DELETE FROM foo", which does not start
+    # with the destructive keyword. The main statement verb is the
+    # first DML token at parenthesis depth zero; DML inside the CTE
+    # definitions is nested.
+    for query in sqlparse.split(queries):
+        if not query.strip() or not query_starts_with(query, ("with",)):
+            continue
+        depth = 0
+        for token in sqlparse.parse(query)[0].flatten():
+            if token.value == "(":
+                depth += 1
+            elif token.value == ")":
+                depth -= 1
+            elif depth == 0 and token.ttype is DML:
+                if token.value.lower() in keywords:
+                    return True
+                break
+    return False
 
 
 if __name__ == "__main__":
