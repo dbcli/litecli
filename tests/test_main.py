@@ -252,6 +252,16 @@ def test_reserved_space_is_integer(monkeypatch):
 
 
 @dbtest
+def test_read_with_named_parameters(executor, tmp_path):
+    LiteCli(sqlexecute=executor)
+    script = tmp_path / "query.sql"
+    script.write_text("select :user_id; select :user_id + 1;", encoding="utf-8")
+    run(executor, ".parameter set :user_id 41")
+    results = run(executor, f".read {script}")
+    assert [result["rows"] for result in results] == [[(41,)], [(42,)]]
+
+
+@dbtest
 def test_import_command(executor):
     data_file = os.path.join(project_dir, "tests", "data", "import_data.csv")
     run(executor, """create table tbl1(one varchar(10), two smallint)""")

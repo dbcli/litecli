@@ -29,6 +29,14 @@ _logger = logging.getLogger(__name__)
 # })
 
 
+class _Connection(sqlite3.Connection):
+    """Keep named bindings local to the open database, including for favorite queries."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.parameters: dict[str, str | int | float | None] = {}
+
+
 class SQLExecute(object):
     databases_query = """
         PRAGMA database_list
@@ -88,7 +96,7 @@ class SQLExecute(object):
             if not os.path.exists(db_dir_name):
                 raise Exception("Path does not exist: {}".format(db_dir_name))
 
-        conn = sqlite3.connect(database=db_name, isolation_level=None, uri=uri)
+        conn = sqlite3.connect(database=db_name, isolation_level=None, uri=uri, factory=_Connection)
         conn.text_factory = lambda x: x.decode("utf-8", "backslashreplace")
         if self.conn:
             self.conn.close()
@@ -152,7 +160,7 @@ class SQLExecute(object):
                 else:
                     _logger.debug("Regular sql statement. sql: %r", sql)
                     assert cur is not None
-                    cur.execute(sql)
+                    cur.execute(sql, cur.connection.parameters or ())
                     yield self.get_result(cur)
 
     def get_result(self, cursor: Any) -> tuple[str | None, list | None, list | None, str]:
