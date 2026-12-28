@@ -8,6 +8,7 @@
 
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
+- Stop printing `No favorite query:` after the list of favorite queries shown by `\f`.
 
 ### Internal
 

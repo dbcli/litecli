@@ -190,6 +190,7 @@ def execute_favorite_query(cur: Any, arg: str, verbose: bool = False, **_: Any) 
     if arg == "":
         for result in list_favorite_queries():
             yield result
+        return
 
     """Parse out favorite name and optional substitution parameters"""
     name, _sep, arg_str = arg.partition(" ")

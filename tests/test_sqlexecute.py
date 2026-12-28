@@ -179,6 +179,23 @@ def test_favorite_query(executor):
 
 
 @dbtest
+def test_list_favorite_queries(executor):
+    set_expanded_output(False)
+    results = run(executor, "\\fs test-list select 1")
+    assert_result_equal(results, status="Saved.")
+
+    # Listing the favorite queries should not also try to run a query with an empty name.
+    results = run(executor, "\\f")
+    assert len(results) == 1
+    assert results[0]["headers"] == ["Name", "Query"]
+    assert ("test-list", "select 1") in results[0]["rows"]
+    assert not results[0]["status"]
+
+    results = run(executor, "\\fd test-list")
+    assert_result_equal(results, status="test-list: Deleted")
+
+
+@dbtest
 def test_bind_parameterized_favorite_query(executor):
     set_expanded_output(False)
     run(executor, "create table test(name text, id integer)")
