@@ -246,13 +246,27 @@ def suggest_based_on_last_token(
         parent = _get_parent_name(identifier)
 
         tables = extract_tables(full_text)
-        if parent:
-            tables = [t for t in tables if identifies(parent, *t)]
+        before_from = token_v == "select" and not tables
+        if isinstance(parent, str):
+            # Before FROM is written, a qualifier such as "artists." is
+            # the only hint about which relation's columns to look up.
+            if before_from:
+                tables = [(None, parent, None)]
+            else:
+                tables = [t for t in tables if identifies(parent, *t)]
             return [
                 {"type": "column", "tables": tables},
                 {"type": "table", "schema": parent},
                 {"type": "view", "schema": parent},
                 {"type": "function", "schema": parent},
+            ]
+        elif before_from and "." not in last_word(text_before_cursor, include="many_punctuations"):
+            # A dot inside an unfinished quoted name is not a qualifier.
+            return [
+                {"type": "function", "schema": []},
+                {"type": "table", "schema": []},
+                {"type": "view", "schema": []},
+                {"type": "keyword"},
             ]
         else:
             aliases = [alias or table for (schema, table, alias) in tables]
@@ -322,9 +336,12 @@ def suggest_based_on_last_token(
     elif token_v == "tableformat":
         return [{"type": "table_format"}]
     elif token_v.endswith(",") or is_operand(token_v) or token_v in ["=", "and", "or"]:
-        prev_keyword, text_before_cursor = find_prev_keyword(text_before_cursor)
+        prev_keyword, prefix = find_prev_keyword(text_before_cursor)
         if prev_keyword:
-            return suggest_based_on_last_token(prev_keyword, text_before_cursor, full_text, identifier)
+            # Keep the current word when completing later items in a SELECT list.
+            if prev_keyword.normalized == "SELECT":
+                prefix = text_before_cursor
+            return suggest_based_on_last_token(prev_keyword, prefix, full_text, identifier)
         else:
             return []
     else:

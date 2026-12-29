@@ -144,6 +144,50 @@ def test_suggested_column_names_in_function(completer, complete_event):
     )
 
 
+def test_suggest_relation_names_before_from(completer, complete_event):
+    completer.extend_relations([("user_totals",)], kind="views")
+    completer.extend_columns([("user_totals", "total")], kind="views")
+    results = list(completer.get_completions(Document("SELECT use"), complete_event))
+    assert Completion("users", start_position=-3) in results
+    assert Completion("user_totals", start_position=-3) in results
+    results = list(completer.get_completions(Document("SELECT user_totals.tot"), complete_event))
+    assert results == [Completion("`total`", start_position=-3)]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("SELECT users.", ["*", "email", "first_name", "id", "last_name"]),
+        ("SELECT users.email,orders.", ["*", "id", "ordered_date", "status"]),
+        ("SELECT `select`.", ["*", "ABC", "`insert`", "id"]),
+        ("SELECT missing.", []),
+    ],
+)
+def test_qualified_columns_before_from(completer, complete_event, text, expected):
+    results = list(completer.get_completions(Document(text), complete_event))
+    assert results == [Completion(name) for name in expected]
+
+
+def test_partial_column_before_from(completer, complete_event):
+    results = list(completer.get_completions(Document("SELECT users.email, orders.st"), complete_event))
+    assert results == [Completion("status", start_position=-2)]
+
+
+@pytest.mark.parametrize("text", ["SELECT `users.", "SELECT orders.id, `users."])
+def test_dot_in_unclosed_identifier_is_not_a_qualifier(completer, complete_event, text):
+    results = completer.get_completions(Document(text), complete_event)
+    assert {result.text for result in results}.isdisjoint({"users", "orders", "email"})
+
+
+def test_qualified_columns_respect_from_scope(completer, complete_event):
+    position = len("SELECT users.")
+    unrelated = Document("SELECT users. FROM orders", cursor_position=position)
+    assert not list(completer.get_completions(unrelated, complete_event))
+    aliased = Document("SELECT users. FROM orders AS users", cursor_position=position)
+    results = list(completer.get_completions(aliased, complete_event))
+    assert results == [Completion(name) for name in ("*", "id", "ordered_date", "status")]
+
+
 def test_suggested_column_names_with_table_dot(completer, complete_event):
     """Suggest column names on table name and dot.
 
