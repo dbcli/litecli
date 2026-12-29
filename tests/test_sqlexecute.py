@@ -1,6 +1,7 @@
 # coding=UTF-8
 
 import os
+from contextlib import closing
 from typing import Any
 
 import pytest
@@ -32,6 +33,18 @@ def test_conn(executor):
     results = run(executor, """select * from test""")
 
     assert_result_equal(results, headers=["a"], rows=[("abc",)])
+
+
+@dbtest
+def test_reconnect_keeps_read_only_uri(tmp_path):
+    db = tmp_path / "library.db"
+    with closing(_sqlite3.connect(str(db))) as conn:
+        conn.execute("CREATE TABLE books(title TEXT)")
+    executor = SQLExecute(f"file:{db}?mode=ro")
+    executor.connect()
+    assert executor.conn is not None
+    with closing(executor.conn) as conn, pytest.raises(OperationalError, match="readonly"):
+        conn.execute("INSERT INTO books VALUES ('title')")
 
 
 @dbtest

@@ -40,9 +40,8 @@ class CompletionRefresher(object):
             self._restart_refresh.set()
             return [(None, None, None, "Auto-completion refresh restarted.")]
         else:
-            if executor.dbname == ":memory:":
-                # if DB is memory, needed to use same connection
-                # So can't use same connection with different thread
+            if executor.is_memory:
+                # Private in-memory databases need the original connection on its own thread.
                 self._bg_refresh(executor, callbacks, completer_options)
                 return [(None, None, None, "Auto-completion refresh started in the background.")]
             else:
@@ -66,13 +65,7 @@ class CompletionRefresher(object):
     ) -> None:
         completer = SQLCompleter(**completer_options)
 
-        e = sqlexecute
-        if e.dbname == ":memory:":
-            # if DB is memory, needed to use same connection
-            executor = sqlexecute
-        else:
-            # Create a new sqlexecute method to populate the completions.
-            executor = SQLExecute(e.dbname)
+        executor = sqlexecute if sqlexecute.is_memory else SQLExecute(sqlexecute.connection_string)
 
         # If callbacks is a single function then push it into a list.
         if callable(callbacks):
