@@ -6,6 +6,7 @@
 
 ### Bug Fixes
 
+- Write results to `.output`, `.once` and `\|` targets when running `-e` or SQL from standard input. Nothing was written, and `.once -o` still emptied the file.
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 

@@ -840,7 +840,13 @@ class LiteCli(object):
             setattr(self.formatter, "query", query)
             output = self.format_output(title, cur, headers)
             for line in output:
+                special.write_tee(line)
+                special.write_once(line)
+                special.write_pipe_once(line)
                 click.echo(line, nl=new_line)
+            # .once and \| take one result only.
+            special.unset_once_if_written()
+            special.unset_pipe_once_if_written()
 
     def format_output(self, title: Any, cur: Any, headers: Any, expanded: bool = False, max_width: int | None = None) -> Iterable[str]:
         expanded = expanded or self.formatter.format_name == "vertical"
