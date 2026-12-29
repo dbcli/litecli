@@ -8,6 +8,7 @@
 
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
+- Keep SQLite URI options on reconnect and refresh completions from the correct database, including in-memory databases.
 
 ### Internal
 

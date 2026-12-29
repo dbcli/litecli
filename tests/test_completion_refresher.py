@@ -1,7 +1,11 @@
 import time
+from contextlib import closing
+from queue import Queue
 from unittest.mock import Mock, patch
 
 import pytest
+
+from litecli.sqlexecute import SQLExecute
 
 
 @pytest.fixture
@@ -30,6 +34,20 @@ def test_ctor(refresher):
     assert expected_handlers == actual_handlers
 
 
+@pytest.mark.parametrize("uri", ["file:notes?mode=memory", "file:my%20notes.db?mode=rwc"])
+def test_refresh_uses_the_connected_database_for_file_uris(refresher, tmp_path, monkeypatch, uri):
+    monkeypatch.chdir(tmp_path)
+    executor = SQLExecute(uri)
+    assert executor.conn is not None
+    with closing(executor.conn) as conn:
+        conn.execute("CREATE TABLE books(title TEXT)")
+        results = Queue()
+        refresher.refresh(executor, results.put)
+        completer = results.get(timeout=5)
+        assert "books" in completer.all_completions
+        assert not (tmp_path / executor.dbname).exists()
+
+
 def test_refresh_called_once(refresher):
     """
 
@@ -37,7 +55,7 @@ def test_refresh_called_once(refresher):
     :return:
     """
     callbacks = Mock()
-    sqlexecute = Mock()
+    sqlexecute = Mock(is_memory=False)
 
     with patch.object(refresher, "_bg_refresh") as bg_refresh:
         actual = refresher.refresh(sqlexecute, callbacks)
@@ -57,7 +75,7 @@ def test_refresh_called_twice(refresher):
     """
     callbacks = Mock()
 
-    sqlexecute = Mock()
+    sqlexecute = Mock(is_memory=False)
 
     def dummy_bg_refresh(*args):
         time.sleep(3)  # seconds
@@ -85,7 +103,7 @@ def test_refresh_with_callbacks(refresher):
     """
     callbacks = [Mock()]
     sqlexecute_class = Mock()
-    sqlexecute = Mock()
+    sqlexecute = Mock(is_memory=False)
 
     with patch("litecli.completion_refresher.SQLExecute", sqlexecute_class):
         # Set refreshers to 0: we're not testing refresh logic here

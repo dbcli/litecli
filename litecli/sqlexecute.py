@@ -4,7 +4,7 @@ import logging
 import os.path
 from contextlib import closing
 from typing import Any, Generator, Iterable, cast
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import sqlparse
 
@@ -61,6 +61,8 @@ class SQLExecute(object):
 
     def __init__(self, database: str | None):
         self.dbname: str | None = database
+        self.connection_string = database
+        self.is_memory = False
         self._server_type: tuple[str, str] | None = None
         # Connection can be sqlite3.Connection or sqlean.sqlite3 connection.
         self.conn: Any | None = None
@@ -70,7 +72,7 @@ class SQLExecute(object):
         self.connect()
 
     def connect(self, database: str | None = None) -> None:
-        db = database or self.dbname
+        db = database or self.connection_string
         _logger.debug("Connection DB Params: \n\tdatabase: %r", db)
         if db is None:
             # Nothing to connect to.
@@ -81,9 +83,11 @@ class SQLExecute(object):
             uri = True
             db_name = db
             db_filename = location.path
+            is_memory = unquote(db_filename) == ":memory:" or "memory" in parse_qs(location.query).get("mode", [])
         else:
             uri = False
             db_filename = db_name = os.path.expanduser(db)
+            is_memory = db_name == ":memory:"
             db_dir_name = os.path.dirname(os.path.abspath(db_filename))
             if not os.path.exists(db_dir_name):
                 raise Exception("Path does not exist: {}".format(db_dir_name))
@@ -94,9 +98,10 @@ class SQLExecute(object):
             self.conn.close()
 
         self.conn = conn
-        # Update them after the connection is made to ensure that it was a
-        # successful connection.
+        # The prompt only needs the filename. Reconnecting needs the full URI.
         self.dbname = db_filename
+        self.connection_string = db_name
+        self.is_memory = is_memory
 
     def run(self, statement: str) -> Iterable[tuple]:
         """Execute the sql in the database and return the results. The results
