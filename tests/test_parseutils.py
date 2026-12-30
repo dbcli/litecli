@@ -130,3 +130,8 @@ def test_queries_start_with():
 def test_is_destructive():
     sql = "use test;\nshow databases;\ndrop database foo;"
     assert is_destructive(sql) is True
+
+
+def test_is_destructive_after_mode_wrap():
+    assert is_destructive(".mode ascii --wrap 8; DELETE FROM items;")
+    assert not is_destructive("SELECT '.mode ascii --wrap 8; DELETE FROM items;';")

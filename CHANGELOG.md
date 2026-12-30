@@ -3,6 +3,7 @@
 ### Features
 
 - Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
+- Wrap text in table cells with `.mode --wrap N`. Add `--wordwrap` or `-ww` to prefer word boundaries (#136).
 
 ### Bug Fixes
 

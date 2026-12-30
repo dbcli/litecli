@@ -211,9 +211,37 @@ def query_starts_with(query: str, prefixes: Iterable[str]) -> bool:
     return bool(formatted_sql) and formatted_sql.split()[0] in prefixes
 
 
+def split_queries(queries: str) -> Iterable[str]:
+    """Split SQL and keep .mode options from swallowing the next statement."""
+    if "--wrap" not in queries:
+        yield from sqlparse.split(queries)
+        return
+
+    # --wrap looks like a line comment to sqlparse. Use the same lazy
+    # statement iterator as sqlparse.split so we can consume a mode command
+    # at a statement boundary before the lexer sees its options.
+    mode = re.compile(r"\s*(?:\.mode|\\T|tableformat) +(?:\w+ +)?--wrap\b[^;\n]*[;\n]")
+    stack = sqlparse.engine.FilterStack()
+    statements = stack.run(queries)
+    offset = 0
+    while offset < len(queries):
+        match = mode.match(queries, offset)
+        if match:
+            yield match.group().strip()
+            offset = match.end()
+            statements = stack.run(queries[offset:])
+            continue
+        statement = next(statements, None)
+        if statement is None:
+            break
+        raw = str(statement)
+        offset += len(raw)
+        yield raw.strip()
+
+
 def queries_start_with(queries: str, prefixes: Iterable[str]) -> bool:
     """Check if any queries start with any item from *prefixes*."""
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         if query and query_starts_with(query, prefixes) is True:
             return True
     return False

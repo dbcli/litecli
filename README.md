@@ -36,6 +36,12 @@ Examples:
   - litecli sqlite_db_name
 ```
 
+To keep long text readable in a narrow terminal, use `.mode ascii --wrap 40`.
+Add `--wordwrap` (or `-ww`) to break at spaces when possible. You can omit
+`ascii` to keep the current multiline table format. Use `.mode --wrap 0` or
+select a new format to turn wrapping off. CSV, TSV and vertical output keep
+the original values.
+
 A config file is automatically created at `~/.config/litecli/config` at first launch. For Windows machines a config file is created at `~\AppData\Local\dbcli\litecli\config` at first launch. See the file itself for a description of all available options.
 
 ## Docs

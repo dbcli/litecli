@@ -15,7 +15,6 @@ from time import time
 from typing import Any, Generator, Iterable, Literal, TextIO, cast
 
 import click
-import sqlparse
 from cli_helpers.tabular_output import TabularOutputFormatter, preprocessors
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completion, DynamicCompleter
@@ -30,6 +29,7 @@ from prompt_toolkit.layout.processors import (
 )
 from prompt_toolkit.lexers import PygmentsLexer
 from prompt_toolkit.shortcuts import CompleteStyle, PromptSession
+from prompt_toolkit.utils import get_cwidth
 
 from .__init__ import __version__
 from .clibuffer import cli_is_multiline
@@ -41,6 +41,7 @@ from .key_bindings import cli_bindings
 from .lexer import LiteCliLexer
 from .packages import special
 from .packages.filepaths import dir_path_exists
+from .packages.parseutils import split_queries
 from .packages.prompt_utils import confirm, confirm_destructive_query
 from .packages.special.main import NO_QUERY
 from .sqlcompleter import SQLCompleter
@@ -65,6 +66,48 @@ sqlite_version = _sqlite3.sqlite_version
 Query = namedtuple("Query", ["query", "successful", "mutating"])
 
 PACKAGE_ROOT = os.path.abspath(os.path.dirname(__file__))
+
+# Table formats that render embedded newlines as additional rows.
+MULTILINE_FORMATS = (
+    "ascii",
+    "double",
+    "grid",
+    "fancy_grid",
+    "psql",
+    "psql_unicode",
+    "mysql",
+    "mysql_unicode",
+    "plain",
+    "simple",
+    "minimal",
+)
+
+
+def _wrap_text(text: str, width: int, wordwrap: bool) -> str:
+    """Wrap each line of a cell before styling, counting terminal columns."""
+    lines = []
+    for line in text.split("\n"):
+        start = used = 0
+        space = -1
+        space_end = 0
+        for pos, char in enumerate(line):
+            size = get_cwidth(char)
+            used += size
+            if wordwrap and char == " ":
+                space, space_end = pos, used
+            if used <= width or pos == start or not size:
+                continue
+            if space > start:
+                lines.append(line[start:space])
+                start = space + 1
+                used -= space_end
+            if used > width and pos > start:
+                lines.append(line[start:pos])
+                start = pos
+                used = size
+        if start < len(line) or not line:
+            lines.append(line[start:])
+    return "\n".join(lines)
 
 
 class LiteCli(object):
@@ -91,6 +134,8 @@ class LiteCli(object):
         special.set_favorite_queries(self.config)
         special.iocommands.csv_separator = None
         self.formatter = TabularOutputFormatter(format_name=c["main"]["table_format"])
+        self.wrap_width = 0
+        self.wordwrap = False
         # self.formatter.litecli = self, ty raises unresolved-attribute, hence use dynamic assignment
         setattr(self.formatter, "litecli", self)
         self.syntax_style = c["main"]["syntax_style"]
@@ -168,7 +213,7 @@ class LiteCli(object):
             self.change_table_format,
             ".mode",
             "\\T",
-            "Change the table format used to output results.",
+            "Change the table format. Use --wrap N [--wordwrap | -ww] to wrap text in table cells.",
             aliases=("tableformat", "\\T"),
             case_sensitive=True,
         )
@@ -190,8 +235,19 @@ class LiteCli(object):
         )
 
     def change_table_format(self, arg: str, **_: Any) -> Generator[tuple[None, None, None, str], None, None]:
+        name, width, wordwrap = arg, 0, False
+        if "--wrap" in arg or "--wordwrap" in arg or "-ww" in arg:
+            options = re.fullmatch(r"(?:(\w+)\s+)?--wrap\s+([0-9]+)(?:\s+(--wordwrap|-ww))?", arg)
+            if not options:
+                raise ValueError("Usage: .mode [FORMAT] --wrap N [--wordwrap | -ww]")
+            name = options[1] or self.formatter.format_name
+            width = int(options[2])
+            wordwrap = bool(options[3])
+            if width and name not in MULTILINE_FORMATS:
+                raise ValueError("--wrap requires a multiline table format such as ascii or grid")
         try:
-            self.formatter.format_name = arg
+            self.formatter.format_name = name
+            self.wrap_width, self.wordwrap = width, wordwrap
             special.iocommands.csv_separator = None
             yield (None, None, None, "Changed table format to {}".format(arg))
         except ValueError:
@@ -868,8 +924,13 @@ class LiteCli(object):
             if max_width is not None:
                 cur = list(cur)
 
+            rows = cur
+            if self.wrap_width and not expanded:
+                rows = ([_wrap_text(v, self.wrap_width, self.wordwrap) if isinstance(v, str) else v for v in row] for row in cur)
+                output_kwargs["max_field_width"] = None
+
             formatted = self.formatter.format_output(
-                cur,
+                rows,
                 headers,
                 format_name="vertical" if expanded else None,
                 column_types=column_types,
@@ -1019,7 +1080,7 @@ def cli(
 def need_completion_refresh(queries: str) -> bool:
     """Determines if the completion needs a refresh by checking if the sql
     statement is an alter, create, drop or change db."""
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         try:
             first_token = query.split()[0]
             if first_token.lower() in (
@@ -1042,7 +1103,7 @@ def need_completion_reset(queries: str) -> bool:
     When a database is changed the existing completions must be reset before we
     start the completion refresh for the new database.
     """
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         try:
             first_token = query.split()[0]
             if first_token.lower() in ("use", "\\u"):
