@@ -272,12 +272,80 @@ def test_import_command(executor):
     assert expected in "".join(result.output)
 
 
+@dbtest
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ("--wrap 6", ["one tw", "o thre", "e"]),
+        ("--wrap 6 --wordwrap", ["one", "two", "three"]),
+        ("ascii --wrap 6 -ww", ["one", "two", "three"]),
+    ],
+)
+def test_mode_wrap(executor, options, expected):
+    client = LiteCli(sqlexecute=executor)
+    run(executor, f".mode {options}")
+    result = run(executor, "SELECT 'one two three' AS x")[0]
+    lines = list(client.format_output(None, result["rows"], result["headers"]))
+    assert [click.unstyle(line).strip("| ") for line in lines[3:-1]] == expected
+
+
+@dbtest
+def test_mode_wrap_batch(executor):
+    sql = ".mode ascii --wrap 4; SELECT 'ab;cd' AS x; .mode csv; SELECT 'ab;cd' AS x;"
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", sql])
+    assert result.exit_code == 0
+    assert '| ab;c |\n| d    |\n+------+\n"x"\n"ab;cd"\n' in result.output
+
+
+@dbtest
+def test_mode_wrap_preserves_sql_boundaries(executor):
+    LiteCli(sqlexecute=executor)
+    results = run(executor, "SELECT 1; .mode ascii --wrap 4; SELECT 'a\nb;c'; .mode --wrap 0\nSELECT 2;")
+    assert [result["rows"] for result in results] == [[(1,)], None, [("a\nb;c",)], None, [(2,)]]
+
+
+@dbtest
+def test_mode_wrap_preserves_lines_and_types(executor):
+    client = LiteCli(sqlexecute=executor)
+    run(executor, ".mode ascii --wrap 4 --wordwrap")
+    rows = [("cafe\u0301s\n\n東京駅", 12345, None)]
+    lines = [click.unstyle(line) for line in client.format_output(None, rows, ["x", "y", "z"])]
+    assert lines[3:-1] == [
+        "| cafe\u0301 | 12345 | <null> |",
+        "| s    |       |        |",
+        "|      |       |        |",
+        "| 東京 |       |        |",
+        "| 駅   |       |        |",
+    ]
+
+
+@dbtest
+def test_mode_wrap_reset_and_vertical_output(executor):
+    client = LiteCli(sqlexecute=executor)
+    rows = [("abcdef",)]
+    run(executor, ".mode ascii --wrap 4")
+    assert "abcdef" not in click.unstyle("".join(client.format_output(None, rows, ["x"], max_width=8)))
+    assert "abcdef" in click.unstyle("".join(client.format_output(None, rows, ["x"], max_width=3)))
+    assert "abcdef" in click.unstyle("".join(client.format_output(None, rows, ["x"], expanded=True)))
+    run(executor, ".mode --wrap 0")
+    assert "abcdef" in click.unstyle("".join(client.format_output(None, rows, ["x"])))
+
+
 @pytest.fixture
 def csv_client(executor, monkeypatch):
     monkeypatch.setattr(iocommands, "csv_separator", None)
     client = LiteCli(sqlexecute=executor)
     run(executor, ".mode csv")
     return client
+
+
+@dbtest
+@pytest.mark.parametrize("arg", ["--wrap", "--wrap -1", "ascii --wrap invalid", "csv --wrap 3", "ascii --wrap 3 --typo"])
+def test_invalid_wrap_keeps_mode_and_separator(executor, csv_client, arg):
+    run(executor, ".separator |")
+    with pytest.raises(ValueError, match="wrap"):
+        run(executor, f".mode {arg}")
+    assert list(csv_client.format_output(None, [("abcdef", 1)], ["x", "y"])) == ['"x"|"y"', '"abcdef"|"1"']
 
 
 @dbtest

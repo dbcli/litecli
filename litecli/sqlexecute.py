@@ -6,8 +6,6 @@ from contextlib import closing
 from typing import Any, Generator, Iterable, cast
 from urllib.parse import urlparse
 
-import sqlparse
-
 try:
     import sqlean as _sqlite3
 
@@ -16,6 +14,7 @@ except ImportError:
     import sqlite3 as _sqlite3
 
 from litecli.packages import special
+from litecli.packages.parseutils import split_queries
 from litecli.packages.special.utils import check_if_sqlitedotcommand
 
 sqlite3 = cast(Any, _sqlite3)
@@ -114,7 +113,7 @@ class SQLExecute(object):
         if statement.startswith("\\fs"):
             components = [statement]
         else:
-            components = sqlparse.split(statement)
+            components = split_queries(statement)
 
         for sql in components:
             # The semicolon in ".separator ;" is the argument itself.
