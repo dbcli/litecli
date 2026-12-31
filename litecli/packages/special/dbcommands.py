@@ -312,6 +312,9 @@ def import_file(cur: DBCursor, arg: str | None = None, **_: Any) -> list[tuple]:
     filename, table = args
     cur.execute('PRAGMA table_info("%s")' % table)
     ncols = len(cur.fetchall())
+    if ncols == 0:
+        raise ValueError(f"no such table: {table}")
+
     insert_tmpl = 'INSERT INTO "%s" VALUES (?%s)' % (table, ",?" * (ncols - 1))
 
     with open(filename, "r") as csvfile:
