@@ -173,6 +173,31 @@ def test_partial_column_before_from(completer, complete_event):
     assert results == [Completion("status", start_position=-2)]
 
 
+@pytest.mark.parametrize("kind", ["tables", "views"])
+def test_quoted_relation_completion_before_from(completer, complete_event, kind):
+    completer.extend_relations([("order details",)], kind=kind)
+    completer.extend_columns([("order details", "product_id")], kind=kind)
+
+    relations = completer.get_completions(Document("SELECT ord"), complete_event)
+    assert Completion("`order details`", start_position=-3) in relations
+    columns = completer.get_completions(Document("SELECT `order details`."), complete_event)
+    assert list(columns) == [Completion("*"), Completion("product_id")]
+
+
+def test_quoted_qualifier_after_comma_before_from(completer, complete_event):
+    completer.extend_relations([("orders, archived",)], kind="tables")
+    completer.extend_columns([("orders, archived", "product_id")], kind="tables")
+    results = completer.get_completions(Document('SELECT users.id,"orders, archived".pr'), complete_event)
+    assert list(results) == [Completion("product_id", start_position=-2)]
+
+
+def test_quoted_alias_respects_from_scope(completer, complete_event):
+    prefix = 'SELECT "order details".'
+    doc = Document(prefix + ' FROM orders AS "order details"', cursor_position=len(prefix))
+    results = completer.get_completions(doc, complete_event)
+    assert list(results) == [Completion(name) for name in ("*", "id", "ordered_date", "status")]
+
+
 @pytest.mark.parametrize("text", ["SELECT `users.", "SELECT orders.id, `users."])
 def test_dot_in_unclosed_identifier_is_not_a_qualifier(completer, complete_event, text):
     results = completer.get_completions(Document(text), complete_event)
