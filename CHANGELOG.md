@@ -3,6 +3,7 @@
 ### Features
 
 - Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
+- Suggest tables, views and their qualified columns while typing a `SELECT` list before `FROM` (#98).
 
 ### Bug Fixes
 

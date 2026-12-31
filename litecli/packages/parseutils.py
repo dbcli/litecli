@@ -10,8 +10,11 @@ from sqlparse.tokens import DML, Keyword, Punctuation
 cleanup_regex: dict[str, re.Pattern[str]] = {
     # This matches only alphanumerics and underscores.
     "alphanum_underscore": re.compile(r"(\w+)$"),
-    # This matches everything except spaces, parens, colon, and comma
-    "many_punctuations": re.compile(r"([^():,\s]+)$"),
+    # Keep separators inside a quoted qualifier, e.g. `order details`.pr
+    "many_punctuations": re.compile(
+        r"(?:^|(?<=[():,\s]))"
+        r'(?:(?:`[^`]+`|"[^"]+")\.\w*|[^():,\s]+)$'
+    ),
     # This matches everything except spaces, parens, colon, comma, and period
     "most_punctuations": re.compile(r"([^\.():,\s]+)$"),
     # This matches everything except a space.

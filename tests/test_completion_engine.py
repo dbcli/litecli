@@ -112,12 +112,12 @@ def test_operand_inside_function_suggests_cols2():
     assert suggestion == [{"type": "column", "tables": [(None, "tbl", None)]}]
 
 
-def test_select_suggests_cols_and_funcs():
+def test_select_suggests_relations_before_from():
     suggestions = suggest_type("SELECT ", "SELECT ")
     assert sorted_dicts(suggestions) == sorted_dicts(
         [
-            {"type": "alias", "aliases": []},
-            {"type": "column", "tables": []},
+            {"type": "table", "schema": []},
+            {"type": "view", "schema": []},
             {"type": "function", "schema": []},
             {"type": "keyword"},
         ]

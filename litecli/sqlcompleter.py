@@ -584,26 +584,13 @@ class SQLCompleter(Completer):
             relname = tbl[1]
             escaped_relname = self.escape_name(tbl[1])
 
-            # We don't know if schema.relname is a table or view. Since
-            # tables and views cannot share the same name, we can check one
-            # at a time
-            try:
-                columns.extend(meta["tables"][schema][relname])
-
-                # Table exists, so don't bother checking for a view
-                continue
-            except KeyError:
-                try:
-                    columns.extend(meta["tables"][schema][escaped_relname])
-                    # Table exists, so don't bother checking for a view
-                    continue
-                except KeyError:
-                    pass
-
-            try:
-                columns.extend(meta["views"][schema][relname])
-            except KeyError:
-                pass
+            # Tables and views share a namespace and both cache escaped names.
+            for kind in ("tables", "views"):
+                relations = meta[kind].get(schema, {})
+                cols = relations.get(relname, relations.get(escaped_relname))
+                if cols is not None:
+                    columns.extend(cols)
+                    break
 
         return columns
 
