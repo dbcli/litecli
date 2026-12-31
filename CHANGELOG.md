@@ -8,6 +8,7 @@
 
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
+- Stop `.import` with an error when the destination table does not exist.
 
 ### Internal
 

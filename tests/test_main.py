@@ -272,6 +272,19 @@ def test_import_command(executor):
     assert expected in "".join(result.output)
 
 
+@dbtest
+def test_import_missing_table_stops_batch(executor, tmp_path):
+    data = tmp_path / "places.csv"
+    data.write_text("Seattle,WA\nBoston,MA\n")
+    run(executor, "CREATE TABLE places (city, region)")
+
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", f'.import "{data}" "missing places"; .import "{data}" places'])
+
+    assert result.exit_code == 1
+    assert "no such table: missing places" in result.output
+    assert run(executor, "SELECT * FROM places")[0]["rows"] == []
+
+
 @pytest.fixture
 def csv_client(executor, monkeypatch):
     monkeypatch.setattr(iocommands, "csv_separator", None)
