@@ -8,6 +8,8 @@
 
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
+- Use UTF-8 for redirected input and output in batch mode, so results no longer stop at the first character missing from the Windows code page. `PYTHONIOENCODING` still overrides it.
+- Use UTF-8 for `.import`, `.output` and `.once` files. Convert CSV files saved in another encoding before importing them.
 
 ### Internal
 

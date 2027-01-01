@@ -1,3 +1,4 @@
+import io
 import os
 import tempfile
 
@@ -38,6 +39,27 @@ def test_once_command():
             os.remove(f.name)
     except Exception as e:
         print(f"An error occurred while attempting to delete the file: {e}")
+
+
+def test_once_and_output_files_are_utf8(monkeypatch, tmp_path):
+    """The locale encoding, cp1252 here, is not used for the files."""
+
+    def open_with_locale_encoding(file, mode="r", encoding="cp1252", **kwargs):
+        return io.open(file, mode, encoding=encoding, **kwargs)
+
+    monkeypatch.setattr("litecli.packages.special.iocommands.open", open_with_locale_encoding, raising=False)
+    special = litecli.packages.special
+    once, output = tmp_path / "once.txt", tmp_path / "output.txt"
+
+    special.execute(None, f".once {once}")
+    special.write_once("é שלום")
+    special.unset_once_if_written()
+    special.execute(None, f".output {output}")
+    special.write_tee("é שלום")
+    special.close_tee()
+
+    assert once.read_text(encoding="utf-8") == "é שלום\n"
+    assert output.read_text(encoding="utf-8") == "é שלום\n"
 
 
 def test_pipe_once_command():
