@@ -6,6 +6,7 @@
 
 ### Bug Fixes
 
+- Keep CSV column headers when a query returns zero rows.
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 
