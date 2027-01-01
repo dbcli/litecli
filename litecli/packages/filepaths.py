@@ -85,4 +85,4 @@ def dir_path_exists(path: str) -> bool:
     :return: Whether or not the directory path exists.
 
     """
-    return os.path.exists(os.path.dirname(path))
+    return bool(path) and os.path.isdir(os.path.dirname(path) or os.curdir)
