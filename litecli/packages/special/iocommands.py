@@ -132,8 +132,8 @@ def editor_command(command: str) -> bool:
 @export
 def get_filename(sql: str) -> str | None:
     if sql.strip().startswith("\\e"):
-        _cmd, _sep, filename = sql.partition(" ")
-        return filename.strip() or None
+        parts = sql.strip().split(maxsplit=1)
+        return parts[1] if len(parts) == 2 else None
     return None
 
 
@@ -160,7 +160,6 @@ def open_external_editor(filename: str | None = None, sql: str | None = None) ->
     MARKER = "# Type your query above this line.\n"
 
     if filename:
-        filename = filename.strip().split(" ", 1)[0]
         click.edit(filename=filename)
         try:
             with open(filename, encoding="utf-8") as f:
