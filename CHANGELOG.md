@@ -6,6 +6,7 @@
 
 ### Bug Fixes
 
+- Keep spaces in filenames passed to the `\e` editor command.
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 

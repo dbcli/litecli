@@ -7,6 +7,18 @@ import litecli.packages.special
 from litecli.packages.special.main import Verbosity, parse_special_command
 
 
+@pytest.mark.parametrize("prefix", [r"\e ", "  \\e\t"])
+def test_editor_filename_with_spaces(tmp_path, monkeypatch, prefix):
+    path = tmp_path / "daily report.sql"
+    path.write_text("SELECT 42;", encoding="utf-8")
+    opened = []
+    monkeypatch.setattr("click.edit", lambda filename: opened.append(filename))
+
+    filename = litecli.packages.special.get_filename(prefix + str(path))
+    assert litecli.packages.special.open_external_editor(filename) == ("SELECT 42;", None)
+    assert opened == [str(path)]
+
+
 def test_once_command():
     with pytest.raises(TypeError):
         litecli.packages.special.execute(None, ".once")
