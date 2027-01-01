@@ -130,3 +130,8 @@ def test_queries_start_with():
 def test_is_destructive():
     sql = "use test;\nshow databases;\ndrop database foo;"
     assert is_destructive(sql) is True
+
+
+def test_is_destructive_after_parameter():
+    assert is_destructive(".parameter set :id 42\nDELETE FROM users WHERE id = :id;")
+    assert not is_destructive(".param set :text 'first\nDELETE FROM users;'\nSELECT :text;")

@@ -5,7 +5,7 @@ from typing import Generator, Iterable, Literal
 
 import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
-from sqlparse.tokens import DML, Keyword, Punctuation
+from sqlparse.tokens import DML, Comment, Keyword, Newline, Punctuation
 
 cleanup_regex: dict[str, re.Pattern[str]] = {
     # This matches only alphanumerics and underscores.
@@ -211,9 +211,41 @@ def query_starts_with(query: str, prefixes: Iterable[str]) -> bool:
     return bool(formatted_sql) and formatted_sql.split()[0] in prefixes
 
 
+def split_queries(queries: str) -> Iterable[str]:
+    """Split SQL and leading .parameter commands in a script."""
+    if ".param" not in queries.lower():
+        yield from sqlparse.split(queries)
+        return
+
+    # Use the same ungrouped tokens as sqlparse.split. A newline inside a
+    # quoted value stays in its string token, so it cannot end a command.
+    for statement in sqlparse.engine.FilterStack().run(queries):
+        tokens = statement.tokens
+        start = 0
+        while start < len(tokens):
+            idx, token = statement.token_next(start - 1, skip_cm=True)
+            if idx is None or token.value != ".":
+                break
+            if idx + 1 >= len(tokens) or tokens[idx + 1].value.lower() not in ("param", "parameter"):
+                break
+
+            # A line comment includes the newline. Keep it as part of a raw
+            # value (e.g. a--b) unless a semicolon already ended the command.
+            end, delimiter = statement.token_next_by(t=[Newline, Comment.Single], idx=idx)
+            command = "".join(t.value for t in tokens[idx:end])
+            if delimiter is not None and delimiter.ttype is Comment.Single and not command.rstrip().endswith(";"):
+                command += delimiter.value
+            yield command.strip()
+            start = len(tokens) if end is None else end + 1
+
+        sql = "".join(t.value for t in tokens[start:]).strip()
+        if sql:
+            yield sql
+
+
 def queries_start_with(queries: str, prefixes: Iterable[str]) -> bool:
     """Check if any queries start with any item from *prefixes*."""
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         if query and query_starts_with(query, prefixes) is True:
             return True
     return False

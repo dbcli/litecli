@@ -199,31 +199,27 @@ def execute_favorite_query(cur: Any, arg: str, verbose: bool = False, **_: Any) 
     if query is None:
         message = "No favorite query: %s" % (name)
         yield (None, None, None, message)
-    elif "?" in query:
-        for sql in sqlparse.split(query):
-            sql = sql.rstrip(";")
-            title = "> %s" % (sql) if verbose else None
-            cur.execute(sql, args)
-            if cur.description:
-                headers = [x[0] for x in cur.description]
-                yield (title, cur, headers, None)
-            else:
-                yield (title, None, None, None)
+        return
+
+    bindings = cur.connection.parameters or ()
+    if "?" in query:
+        bindings = args or bindings
     else:
         query, arg_error = subst_favorite_query_args(query, args)
         if arg_error:
             yield (None, None, None, arg_error)
+            return
+        assert query, "query should be non-empty"
+
+    for sql in sqlparse.split(query):
+        sql = sql.rstrip(";")
+        title = "> %s" % (sql) if verbose else None
+        cur.execute(sql, bindings)
+        if cur.description:
+            headers = [x[0] for x in cur.description]
+            yield (title, cur, headers, None)
         else:
-            assert query, "query should be non-empty"
-            for sql in sqlparse.split(query):
-                sql = sql.rstrip(";")
-                title = "> %s" % (sql) if verbose else None
-                cur.execute(sql)
-                if cur.description:
-                    headers = [x[0] for x in cur.description]
-                    yield (title, cur, headers, None)
-                else:
-                    yield (title, None, None, None)
+            yield (title, None, None, None)
 
 
 def list_favorite_queries() -> list[tuple]:

@@ -2,6 +2,7 @@
 
 ### Features
 
+- Set named SQL parameters with `.parameter` for queries, favorites and SQL files read on the same connection.
 - Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
 
 ### Bug Fixes

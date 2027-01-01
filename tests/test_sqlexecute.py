@@ -179,6 +179,86 @@ def test_favorite_query(executor):
 
 
 @dbtest
+def test_named_parameters(executor):
+    run(executor, ".parameter set :user_id 'O''Brien; Jr.'")
+    run(executor, ".param set :count 2")
+    results = run(executor, "select :user_id, ':user_id', :count + :count; select :user_id")
+    assert results[0]["rows"] == [("O'Brien; Jr.", ":user_id", 4)]
+    assert results[1]["rows"] == [("O'Brien; Jr.",)]
+
+
+@dbtest
+def test_parameter_comment_after_semicolon(executor):
+    sql = ".param set :x 42; -- user id\n.param set :label a--b\nSELECT :x, :label;"
+    assert run(executor, sql)[-1]["rows"] == [(42, "a--b")]
+
+
+@dbtest
+def test_parameter_preserves_quoted_newlines(executor):
+    sql = ".parameter set :x 'a\nb'\nSELECT :x, 'first\n.param clear\nlast'; SELECT :x;"
+    results = run(executor, sql)
+    assert results[1]["rows"] == [("a\nb", "first\n.param clear\nlast")]
+    assert results[2]["rows"] == [("a\nb",)]
+
+
+@dbtest
+def test_named_parameters_are_bound_as_data(executor):
+    run(executor, ".parameter set @text 'a'' OR 1=1 --'")
+    run(executor, ".parameter set $expr 2+2")
+    rows = run(executor, "select @text, $expr, 'a' = :text")[0]["rows"]
+    assert rows == [("a' OR 1=1 --", "2+2", 0)]
+
+
+@dbtest
+def test_parameter_lifecycle(executor):
+    run(executor, ".parameter set :id 1")
+    run(executor, ".parameter set :id '002'")
+    run(executor, ".parameter set :amount -1.25")
+    run(executor, ".parameter set :note NULL")
+    assert run(executor, ".parameter list")[0]["rows"] == [(":amount", -1.25), (":id", "002"), (":note", None)]
+    assert run(executor, "select :id, :note, typeof(:amount)")[0]["rows"] == [("002", None, "real")]
+    run(executor, ".parameter unset :id")
+    with pytest.raises(ProgrammingError):
+        run(executor, "select :id")
+    run(executor, ".parameter clear")
+    assert run(executor, ".parameter list")[0]["rows"] == []
+
+
+@dbtest
+def test_parameter_scope(executor):
+    run(executor, ".parameter set :id 42")
+    other = SQLExecute(":memory:")
+    assert run(other, ".parameter list")[0]["rows"] == []
+    assert run(executor, "select :id")[0]["rows"] == [(42,)]
+    executor.connect(":memory:")
+    assert run(executor, ".parameter list")[0]["rows"] == []
+
+
+@dbtest
+@pytest.mark.parametrize(
+    "arg", ["set id 1", "set :x", "set :x 'unfinished", "set :x 9223372036854775808", "unset", "clear extra", "unknown"]
+)
+def test_invalid_parameter_commands(executor, arg):
+    run(executor, ".parameter set :x 1")
+    with pytest.raises(ValueError, match="parameter"):
+        run(executor, f".parameter {arg}")
+    assert run(executor, "select :x")[0]["rows"] == [(1,)]
+
+
+@dbtest
+def test_named_parameters_in_favorites(executor):
+    run(executor, ".parameter set :name 'two words'")
+    run(executor, r"\fs named select :name")
+    run(executor, r"\fs positional select ?")
+    run(executor, r"\fs both select $1, :name")
+    assert run(executor, r"\f named")[0]["rows"] == [("two words",)]
+    assert run(executor, r"\f positional other")[0]["rows"] == [("other",)]
+    assert run(executor, r"\f both 42")[0]["rows"] == [(42, "two words")]
+    run(executor, ".parameter set :name replacement")
+    assert run(executor, r"\f named")[0]["rows"] == [("replacement",)]
+
+
+@dbtest
 def test_bind_parameterized_favorite_query(executor):
     set_expanded_output(False)
     run(executor, "create table test(name text, id integer)")

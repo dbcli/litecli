@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 import platform
+import re
 import shlex
 from typing import Any, cast
 
@@ -15,6 +16,56 @@ from .main import special_command, RAW_QUERY, PARSED_QUERY
 from .types import DBCursor
 
 log = logging.getLogger(__name__)
+
+
+def _parameter_name(key: str) -> str:
+    # Python's SQLite bindings use the name without the placeholder prefix.
+    if not key.startswith((":", "@", "$")) or not key[1:].isidentifier():
+        raise ValueError("Expected a named parameter such as :user_id")
+    return key[1:]
+
+
+def _parameter_value(value: str) -> str | int | float | None:
+    """Read literal values without evaluating input as a SQL expression."""
+    if value[0] in ("'", '"'):
+        quote = value[0]
+        text = value[1:-1]
+        if len(value) < 2 or value[-1] != quote or quote in text.replace(quote * 2, ""):
+            raise ValueError("Invalid quoted parameter value")
+        return text.replace(quote * 2, quote)
+    if value.upper() == "NULL":
+        return None
+    if re.fullmatch(r"[+-]?[0-9]+", value):
+        number = int(value)
+        if not -(2**63) <= number < 2**63:
+            raise ValueError("Integer parameter outside SQLite's signed 64-bit range")
+        return number
+    if re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value):
+        return float(value)
+    return value
+
+
+@special_command(
+    ".parameter",
+    ".param",
+    "Manage named SQL parameters: set :name VALUE, unset :name, list or clear.",
+    aliases=(".param",),
+)
+def parameter(cur: DBCursor, arg: str, **_: Any) -> list[tuple]:
+    parameters = cur.connection.parameters
+    match arg.split(maxsplit=2):
+        case ["list"]:
+            rows = [(f":{name}", value) for name, value in sorted(parameters.items())]
+            return [(None, rows, ["Parameter", "Value"], None)]
+        case ["clear"]:
+            parameters.clear()
+        case ["set", key, value]:
+            parameters[_parameter_name(key)] = _parameter_value(value)
+        case ["unset", key]:
+            parameters.pop(_parameter_name(key), None)
+        case _:
+            raise ValueError("Usage: .parameter set :name VALUE | unset :name | list | clear")
+    return [(None, None, None, None)]
 
 
 @special_command(

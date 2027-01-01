@@ -6,8 +6,6 @@ from contextlib import closing
 from typing import Any, Generator, Iterable, cast
 from urllib.parse import urlparse
 
-import sqlparse
-
 try:
     import sqlean as _sqlite3
 
@@ -16,6 +14,7 @@ except ImportError:
     import sqlite3 as _sqlite3
 
 from litecli.packages import special
+from litecli.packages.parseutils import split_queries
 from litecli.packages.special.utils import check_if_sqlitedotcommand
 
 sqlite3 = cast(Any, _sqlite3)
@@ -27,6 +26,14 @@ _logger = logging.getLogger(__name__)
 # FIELD_TYPES.update({
 #     FIELD_TYPE.NULL: type(None)
 # })
+
+
+class _Connection(sqlite3.Connection):
+    """Keep named bindings local to the open database, including for favorite queries."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.parameters: dict[str, str | int | float | None] = {}
 
 
 class SQLExecute(object):
@@ -88,7 +95,7 @@ class SQLExecute(object):
             if not os.path.exists(db_dir_name):
                 raise Exception("Path does not exist: {}".format(db_dir_name))
 
-        conn = sqlite3.connect(database=db_name, isolation_level=None, uri=uri)
+        conn = sqlite3.connect(database=db_name, isolation_level=None, uri=uri, factory=_Connection)
         conn.text_factory = lambda x: x.decode("utf-8", "backslashreplace")
         if self.conn:
             self.conn.close()
@@ -114,7 +121,7 @@ class SQLExecute(object):
         if statement.startswith("\\fs"):
             components = [statement]
         else:
-            components = sqlparse.split(statement)
+            components = split_queries(statement)
 
         for sql in components:
             # The semicolon in ".separator ;" is the argument itself.
@@ -152,7 +159,7 @@ class SQLExecute(object):
                 else:
                     _logger.debug("Regular sql statement. sql: %r", sql)
                     assert cur is not None
-                    cur.execute(sql)
+                    cur.execute(sql, cur.connection.parameters or ())
                     yield self.get_result(cur)
 
     def get_result(self, cursor: Any) -> tuple[str | None, list | None, list | None, str]:

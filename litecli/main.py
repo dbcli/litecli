@@ -15,7 +15,6 @@ from time import time
 from typing import Any, Generator, Iterable, Literal, TextIO, cast
 
 import click
-import sqlparse
 from cli_helpers.tabular_output import TabularOutputFormatter, preprocessors
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completion, DynamicCompleter
@@ -41,6 +40,7 @@ from .key_bindings import cli_bindings
 from .lexer import LiteCliLexer
 from .packages import special
 from .packages.filepaths import dir_path_exists
+from .packages.parseutils import split_queries
 from .packages.prompt_utils import confirm, confirm_destructive_query
 from .packages.special.main import NO_QUERY
 from .sqlcompleter import SQLCompleter
@@ -1019,7 +1019,7 @@ def cli(
 def need_completion_refresh(queries: str) -> bool:
     """Determines if the completion needs a refresh by checking if the sql
     statement is an alter, create, drop or change db."""
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         try:
             first_token = query.split()[0]
             if first_token.lower() in (
@@ -1042,7 +1042,7 @@ def need_completion_reset(queries: str) -> bool:
     When a database is changed the existing completions must be reset before we
     start the completion refresh for the new database.
     """
-    for query in sqlparse.split(queries):
+    for query in split_queries(queries):
         try:
             first_token = query.split()[0]
             if first_token.lower() in ("use", "\\u"):
