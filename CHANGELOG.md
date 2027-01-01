@@ -2,6 +2,8 @@
 
 ### Features
 
+- Configure Vi cursor movement for alternative keyboard layouts with `vi_navigation_keys` (#231).
+
 - Set a column separator for `.import` and CSV output with `.separator CHAR`. Use `.mode` to restore automatic import detection and the format's default separator.
 
 ### Bug Fixes
