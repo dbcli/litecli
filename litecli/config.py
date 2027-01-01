@@ -30,6 +30,8 @@ def load_config(usr_cfg: str, def_cfg: str | None = None) -> ConfigObj:
 
 def ensure_dir_exists(path: str) -> None:
     parent_dir = expanduser(dirname(path))
+    if not parent_dir:
+        return
     try:
         os.makedirs(parent_dir)
     except OSError as exc:

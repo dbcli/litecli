@@ -6,6 +6,7 @@
 
 ### Bug Fixes
 
+- Use the current directory for bare log and history filenames.
 - Expand `~` in configured log file paths before opening the log.
 - Show names such as `sqliteData` and `sqleanView` in schema listings and completions.
 
