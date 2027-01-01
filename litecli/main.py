@@ -10,7 +10,7 @@ import threading
 import traceback
 from collections import namedtuple
 from datetime import datetime
-from io import open
+from io import TextIOWrapper, open
 from time import time
 from typing import Any, Generator, Iterable, Literal, TextIO, cast
 
@@ -910,6 +910,19 @@ class LiteCli(object):
         return self.query_history[-1][0] if self.query_history else None
 
 
+def use_utf8_if_redirected(stream: TextIO, encoding: str = "utf-8") -> None:
+    """Switch a redirected standard stream from the locale encoding to UTF-8.
+
+    The locale encoding on Windows cannot represent every character that SQLite can store.
+    An encoding chosen with PYTHONIOENCODING is kept.
+    """
+    if os.environ.get("PYTHONIOENCODING"):
+        return
+    # The stream is None if it was closed before startup.
+    if isinstance(stream, TextIOWrapper) and not stream.isatty():
+        stream.reconfigure(encoding=encoding, errors=stream.errors)
+
+
 @click.command()
 @click.version_option(__version__, "-V", "--version")
 @click.option("-D", "--database", "dbname", help="Database to use.")
@@ -977,6 +990,7 @@ def cli(
 
     #  --execute argument
     if execute:
+        use_utf8_if_redirected(sys.stdout)
         try:
             if csv:
                 litecli.formatter.format_name = "csv"
@@ -992,6 +1006,8 @@ def cli(
     if sys.stdin.isatty():
         litecli.run_cli()
     else:
+        use_utf8_if_redirected(sys.stdin, "utf-8-sig")
+        use_utf8_if_redirected(sys.stdout)
         stdin_text = sys.stdin.read()
 
         try:

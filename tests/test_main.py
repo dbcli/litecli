@@ -1,6 +1,8 @@
+import io
 import logging
 import os
 import shutil
+import sys
 from collections import namedtuple
 from datetime import datetime
 from textwrap import dedent
@@ -133,6 +135,43 @@ def test_batch_mode_csv(executor):
 
     assert result.exit_code == 0
     assert expected in "".join(result.output)
+
+
+@pytest.mark.parametrize("use_stdin", [False, True])
+@pytest.mark.parametrize("pythonioencoding, encoding", [(None, "utf-8"), ("cp1252", "cp1252")])
+def test_batch_mode_encoding(monkeypatch, use_stdin, pythonioencoding, encoding):
+    """Redirected streams use UTF-8 instead of the locale encoding, unless PYTHONIOENCODING is set."""
+    if pythonioencoding:
+        monkeypatch.setenv("PYTHONIOENCODING", pythonioencoding)
+    else:
+        monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    text = "é" if pythonioencoding else "é שלום"
+    sql = f"select '{text}' as a; select 'tail' as b;"
+    stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", newline="\n")
+    stdin = io.TextIOWrapper(io.BytesIO(sql.encode(encoding)), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", stdout)
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(args=["--liteclirc", default_config_file, ":memory:"] + ([] if use_stdin else ["-e", sql]))
+
+    stdout.flush()
+    assert stdout.buffer.getvalue().decode(encoding) == f"a\n{text}\nb\ntail\n"
+    assert exc_info.value.code == 0
+
+
+def test_batch_mode_ignores_bom_in_stdin(monkeypatch):
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    result = CliRunner().invoke(cli, args=["--liteclirc", default_config_file, ":memory:"], input=b"\xef\xbb\xbf.databases\n")
+    assert result.exit_code == 0, result.output
+
+
+def test_execute_with_closed_stdout(monkeypatch):
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    monkeypatch.setattr(sys, "stdout", None)
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(args=["--liteclirc", default_config_file, ":memory:", "-e", "select 1"])
+    assert exc_info.value.code == 0
 
 
 def test_help_strings_end_with_periods():
@@ -288,7 +327,7 @@ def csv_client(executor, monkeypatch):
 def test_csv_separator(executor, csv_client, tmp_path, argument, separator):
     run(executor, f".separator {argument}")
     data = tmp_path / "places.csv"
-    data.write_text(f'"Seattle, WA"{separator}"West{separator}Coast"\n')
+    data.write_text(f'"Seattle, WA"{separator}"West{separator}Coast"\n', encoding="utf-8")
     run(executor, "CREATE TABLE places (city, region)")
     run(executor, f'.import "{data}" places')
 
@@ -334,6 +373,24 @@ def test_invalid_separator_stops_batch_before_import(executor, tmp_path):
     assert result.exit_code == 1
     assert "Usage: .separator" in result.output
     assert run(executor, "SELECT * FROM places")[0]["rows"] == []
+
+
+@pytest.mark.parametrize("file_encoding", ["utf-8", "utf-8-sig"])
+def test_import_reads_utf8(monkeypatch, tmp_path, file_encoding):
+    """The locale encoding, cp1252 here, is not used for the imported file."""
+
+    def open_with_locale_encoding(file, mode="r", encoding="cp1252", **kwargs):
+        return io.open(file, mode, encoding=encoding, **kwargs)
+
+    monkeypatch.setattr("litecli.packages.special.dbcommands.open", open_with_locale_encoding, raising=False)
+    data = tmp_path / "data.csv"
+    data.write_text('"é","1"\n"b","2"\n', encoding=file_encoding)
+    sql = f'create table t(v, id); .import "{data.as_posix()}" t; select v from t;'
+
+    result = CliRunner().invoke(cli, args=["--liteclirc", default_config_file, ":memory:", "-e", sql])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.endswith("v\né\nb\n")
 
 
 def test_startup_commands(executor):

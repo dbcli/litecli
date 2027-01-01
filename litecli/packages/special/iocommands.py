@@ -352,7 +352,7 @@ def set_tee(arg: str, **_: Any) -> list[tuple]:
         file, mode = parseargfile(arg)
         from typing import cast
 
-        tee_file = cast(TextIO, open(file, mode))
+        tee_file = cast(TextIO, open(file, mode, encoding="utf-8"))
     except (IOError, OSError) as e:
         raise OSError("Cannot write to file '{}': {}".format(e.filename, e.strerror))
 
@@ -394,7 +394,7 @@ def set_once(arg: str, **_: Any) -> list[tuple]:
         file, mode = parseargfile(arg)
         from typing import cast
 
-        once_file = cast(TextIO, open(file, mode))
+        once_file = cast(TextIO, open(file, mode, encoding="utf-8"))
     except (IOError, OSError) as e:
         raise OSError("Cannot write to file '{}': {}".format(e.filename, e.strerror))
     written_to_once_file = False
