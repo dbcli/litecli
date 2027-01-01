@@ -12,7 +12,7 @@ import pytest
 from click.testing import CliRunner
 from prompt_toolkit import PromptSession
 
-from litecli.main import LiteCli, cli
+from litecli.main import LiteCli, cli, need_completion_refresh
 from litecli.packages.special import iocommands
 from litecli.packages.special.main import COMMANDS as SPECIAL_COMMANDS
 
@@ -249,6 +249,35 @@ def test_reserved_space_is_integer(monkeypatch):
     monkeypatch.setattr(shutil, "get_terminal_size", stub_terminal_size)
     lc = LiteCli()
     assert isinstance(lc.get_reserved_space(), int)
+
+
+@dbtest
+def test_parameter_in_batch(executor):
+    sql = ".param set :x 42\r\nSELECT :x + 1 AS answer;"
+    result = CliRunner().invoke(cli, args=CLI_ARGS + ["-e", sql])
+    assert result.exit_code == 0
+    assert "answer\n43\n" in result.output
+
+
+@dbtest
+def test_parameter_commands_in_file(executor, tmp_path):
+    LiteCli(sqlexecute=executor)
+    script = tmp_path / "query.sql"
+    script.write_text(
+        "-- Set up the query\n"
+        ".parameter set :name 'O''Brien; Jr.'\n"
+        ".param set :id 42\n"
+        "SELECT :name, :id;\n"
+        ".param unset :name\n"
+        ".param list\n",
+        encoding="utf-8",
+    )
+    results = run(executor, f".read {script}")
+    assert [result["rows"] for result in results if result["rows"]] == [[("O'Brien; Jr.", 42)], [(":id", 42)]]
+
+
+def test_completion_refresh_after_parameter():
+    assert need_completion_refresh(".param set :x 1\nCREATE TABLE t AS SELECT :x;")
 
 
 @dbtest

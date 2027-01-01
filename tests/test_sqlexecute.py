@@ -188,6 +188,20 @@ def test_named_parameters(executor):
 
 
 @dbtest
+def test_parameter_comment_after_semicolon(executor):
+    sql = ".param set :x 42; -- user id\n.param set :label a--b\nSELECT :x, :label;"
+    assert run(executor, sql)[-1]["rows"] == [(42, "a--b")]
+
+
+@dbtest
+def test_parameter_preserves_quoted_newlines(executor):
+    sql = ".parameter set :x 'a\nb'\nSELECT :x, 'first\n.param clear\nlast'; SELECT :x;"
+    results = run(executor, sql)
+    assert results[1]["rows"] == [("a\nb", "first\n.param clear\nlast")]
+    assert results[2]["rows"] == [("a\nb",)]
+
+
+@dbtest
 def test_named_parameters_are_bound_as_data(executor):
     run(executor, ".parameter set @text 'a'' OR 1=1 --'")
     run(executor, ".parameter set $expr 2+2")

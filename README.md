@@ -41,7 +41,8 @@ A config file is automatically created at `~/.config/litecli/config` at first la
 ### Named parameters
 
 Use `.parameter` (or `.param`) to reuse a value in queries, favorites and
-files run with `.read` on the current connection.
+files run with `.read` on the current connection. In a script, put each
+parameter command on its own line or end it with a semicolon.
 
 ```sql
 .parameter set :user_id 42
