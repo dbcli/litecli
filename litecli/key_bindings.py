@@ -3,7 +3,7 @@ import logging
 from typing import Any
 
 from prompt_toolkit.enums import EditingMode
-from prompt_toolkit.filters import completion_is_selected
+from prompt_toolkit.filters import completion_is_selected, vi_navigation_mode
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 
@@ -13,6 +13,33 @@ _logger = logging.getLogger(__name__)
 def cli_bindings(cli: Any) -> KeyBindings:
     """Custom key bindings for cli."""
     kb = KeyBindings()
+    navigation_keys = cli.config["main"].get("vi_navigation_keys", "")
+    if navigation_keys:
+        if (
+            not isinstance(navigation_keys, str)
+            or len(navigation_keys) != 4
+            or len(set(navigation_keys)) != 4
+            or not navigation_keys.isalpha()
+        ):
+            _logger.warning("vi_navigation_keys must contain four distinct letters")
+        else:
+            left, down, up, right = navigation_keys
+
+            @kb.add(left, filter=vi_navigation_mode)
+            def _(event: KeyPressEvent) -> None:
+                event.current_buffer.cursor_left(count=event.arg)
+
+            @kb.add(down, filter=vi_navigation_mode)
+            def _(event: KeyPressEvent) -> None:
+                event.current_buffer.auto_down(count=event.arg)
+
+            @kb.add(up, filter=vi_navigation_mode)
+            def _(event: KeyPressEvent) -> None:
+                event.current_buffer.auto_up(count=event.arg)
+
+            @kb.add(right, filter=vi_navigation_mode)
+            def _(event: KeyPressEvent) -> None:
+                event.current_buffer.cursor_right(count=event.arg)
 
     @kb.add("f3")
     def _(_event: KeyPressEvent) -> None:

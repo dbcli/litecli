@@ -55,6 +55,11 @@ syntax_style = default
 # When Vi mode is enabled you can use modal editing features offered by Vi in the REPL.
 key_bindings = emacs
 
+# Optional Vi navigation keys for left, down, up, right (like hjkl).
+# Use four distinct letters, e.g. haei. These override their normal Vi commands
+# in navigation mode only. Leave empty to keep the default bindings.
+vi_navigation_keys =
+
 # Enabling this option will show the suggestions in a wider menu. Thus more items are suggested.
 wider_completion_menu = False
 
