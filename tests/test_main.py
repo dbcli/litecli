@@ -78,6 +78,17 @@ def test_execute_arg_with_csv(executor):
 
 
 @dbtest
+@pytest.mark.parametrize("execute", [True, False])
+def test_empty_csv_keeps_headers(executor, execute):
+    sql = 'SELECT 1 AS id, 2 AS "last, first" WHERE 0;'
+    args = CLI_ARGS + ["--csv"] + (["-e", sql] if execute else [])
+    result = CliRunner().invoke(cli, args=args, input=None if execute else sql)
+
+    assert result.exit_code == 0
+    assert result.output == '"id","last, first"\n'
+
+
+@dbtest
 def test_batch_mode(executor):
     run(executor, """create table test(a text)""")
     run(executor, """insert into test values('abc'), ('def'), ('ghi')""")

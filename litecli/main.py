@@ -860,7 +860,7 @@ class LiteCli(object):
         if title:  # Only print the title if it's not None.
             output_iter = itertools.chain(output_iter, [title])
 
-        if cur:
+        if cur or (cur is not None and headers and not expanded and self.formatter.format_name in ("csv", "csv-tab")):
             column_types = None
             if hasattr(cur, "description"):
                 column_types = [str(col) for col in cur.description]
